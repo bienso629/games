@@ -1,0 +1,147 @@
+/**
+ * Curated lighting/sea-state presets and lightweight Studio control panel.
+ */
+
+export const PRESETS = [
+    {
+        id: 'cove-morning',
+        name: 'Sandbar Morning',
+        ocean: { windSpeed: 6.5, swellStrength: 0.40, choppiness: 0.96, amplitude: 0.72, clarity: 25.0, foamStrength: 0.68, roughness: 0.035 },
+        sky: { sunElevationDeg: 28, sunAzimuthDeg: 24, haze: 0.30 },
+        view: { pos: [-38, 38.0, -225], target: [-92, 2.0, 108], drift: [10.0, 0.8, 4.0] }
+    },
+    {
+        id: 'golden-hour',
+        name: 'Golden Channel',
+        ocean: { windSpeed: 8.5, swellStrength: 0.55, choppiness: 1.15, amplitude: 0.85, clarity: 18.0, foamStrength: 0.78, roughness: 0.044 },
+        sky: { sunElevationDeg: 6.5, sunAzimuthDeg: 112, haze: 0.76 },
+        view: { pos: [88, 24.0, -206], target: [-86, 2.8, 106], drift: [7.0, 0.6, 3.0] }
+    },
+    {
+        id: 'turquoise-shelf',
+        name: 'Lagoon & Reef',
+        ocean: { windSpeed: 4.5, swellStrength: 0.28, choppiness: 0.70, amplitude: 0.52, clarity: 28.0, foamStrength: 0.45, roughness: 0.028 },
+        sky: { sunElevationDeg: 52, sunAzimuthDeg: -22, haze: 0.28 },
+        view: { pos: [120, 138.0, -395], target: [42, 0.0, 32], drift: [10.0, 0.5, 2.5] }
+    },
+    {
+        id: 'heavy-weather',
+        name: 'Palm Beach',
+        ocean: { windSpeed: 5.5, swellStrength: 0.35, choppiness: 0.82, amplitude: 0.60, clarity: 26.0, foamStrength: 0.65, roughness: 0.032 },
+        sky: { sunElevationDeg: 26, sunAzimuthDeg: 26, haze: 0.28 },
+        view: { pos: [-112, 6.2, 82], target: [-144, 10.6, 108], drift: [2.5, 0.25, 1.2] }
+    },
+    {
+        id: 'afterglow',
+        name: 'Afterglow',
+        ocean: { windSpeed: 5.5, swellStrength: 0.40, choppiness: 0.88, amplitude: 0.72, clarity: 14.0, foamStrength: 0.52, roughness: 0.038 },
+        sky: { sunElevationDeg: -1.6, sunAzimuthDeg: 118, haze: 0.75 },
+        view: { pos: [42, 20.0, -172], target: [-92, 3.0, 108], drift: [5.0, 0.5, 3.0] }
+    }
+];
+
+export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMode, onTogglePause }) {
+    const presetNav = document.getElementById('preset-bar');
+    const panel = document.getElementById('studio-panel');
+    const toggleBtn = document.getElementById('btn-studio');
+    const modeBtn = document.getElementById('btn-mode');
+    const pauseBtn = document.getElementById('btn-pause');
+
+    const sliders = {
+        windSpeed: document.getElementById('ctrl-wind'),
+        swellStrength: document.getElementById('ctrl-swell'),
+        choppiness: document.getElementById('ctrl-chop'),
+        clarity: document.getElementById('ctrl-clarity'),
+        sunElevationDeg: document.getElementById('ctrl-sun-el'),
+        sunAzimuthDeg: document.getElementById('ctrl-sun-az'),
+        haze: document.getElementById('ctrl-haze')
+    };
+    const qualitySel = document.getElementById('ctrl-quality');
+
+    function syncOutputs(preset) {
+        for (const [k, el] of Object.entries(sliders)) {
+            if (!el) continue;
+            const val = k in preset.ocean ? preset.ocean[k] : preset.sky[k];
+            el.value = String(val);
+            const out = document.querySelector(`output[for="${el.id}"]`);
+            if (out) out.textContent = Number(val).toFixed(k === 'clarity' || k === 'sunAzimuthDeg' ? 0 : 1);
+        }
+    }
+
+    PRESETS.forEach((p, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = `${idx + 1}. ${p.name}`;
+        btn.dataset.preset = p.id;
+        btn.addEventListener('click', () => {
+            setActivePreset(p.id);
+            syncOutputs(p);
+            onPreset(p);
+        });
+        presetNav.appendChild(btn);
+    });
+
+    function setActivePreset(id) {
+        presetNav.querySelectorAll('button').forEach((b) => {
+            b.classList.toggle('active', b.dataset.preset === id);
+        });
+    }
+
+    const bindSlider = (key, target) => {
+        const el = sliders[key];
+        if (!el) return;
+        el.addEventListener('input', () => {
+            const v = Number(el.value);
+            const out = document.querySelector(`output[for="${el.id}"]`);
+            if (out) out.textContent = v.toFixed(key === 'clarity' || key === 'sunAzimuthDeg' ? 0 : 1);
+            target({ [key]: v });
+        });
+    };
+
+    bindSlider('windSpeed', onOceanChange);
+    bindSlider('swellStrength', onOceanChange);
+    bindSlider('choppiness', onOceanChange);
+    bindSlider('clarity', onOceanChange);
+    bindSlider('sunElevationDeg', onSkyChange);
+    bindSlider('sunAzimuthDeg', onSkyChange);
+    bindSlider('haze', onSkyChange);
+
+    qualitySel?.addEventListener('change', () => {
+        onOceanChange({ fftSize: Number(qualitySel.value) });
+    });
+
+    toggleBtn?.addEventListener('click', () => {
+        panel.hidden = !panel.hidden;
+        toggleBtn.setAttribute('aria-pressed', String(!panel.hidden));
+    });
+
+    modeBtn?.addEventListener('click', () => {
+        const mode = onToggleMode();
+        modeBtn.textContent = mode === 'follow' ? 'Free Cam' : 'Play Yenai';
+    });
+
+    pauseBtn?.addEventListener('click', () => {
+        const paused = onTogglePause();
+        pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+        if (e.key === 'h' || e.key === 'H') {
+            panel.hidden = !panel.hidden;
+            toggleBtn?.setAttribute('aria-pressed', String(!panel.hidden));
+        } else if (e.key === 'c' || e.key === 'C') {
+            const mode = onToggleMode();
+            if (modeBtn) modeBtn.textContent = mode === 'follow' ? 'Free Cam' : 'Play Yenai';
+        } else if (e.key >= '1' && e.key <= String(PRESETS.length)) {
+            const p = PRESETS[Number(e.key) - 1];
+            setActivePreset(p.id);
+            syncOutputs(p);
+            onPreset(p);
+        }
+    });
+
+    setActivePreset(PRESETS[0].id);
+    syncOutputs(PRESETS[0]);
+    return { setActivePreset, syncOutputs };
+}

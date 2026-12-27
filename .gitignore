@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.verify/
+*.log
+*.blend1
+rigging/inspect/
+rigging/verify/
+rigging/verify_anim/

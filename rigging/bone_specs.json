@@ -1,0 +1,1115 @@
+{
+  "ymin": -0.9435080289840698,
+  "bones": [
+    {
+      "name": "Root",
+      "parent": null,
+      "head": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tail": [
+        0.0,
+        0.0,
+        0.22
+      ],
+      "connected": false
+    },
+    {
+      "name": "Hips",
+      "parent": "Root",
+      "head": [
+        0.0,
+        0.9,
+        -0.01
+      ],
+      "tail": [
+        0.0,
+        1.005,
+        0.004
+      ],
+      "connected": false
+    },
+    {
+      "name": "Spine",
+      "parent": "Hips",
+      "head": [
+        0.0,
+        1.005,
+        0.004
+      ],
+      "tail": [
+        0.0,
+        1.135,
+        0.005
+      ],
+      "connected": true
+    },
+    {
+      "name": "Spine1",
+      "parent": "Spine",
+      "head": [
+        0.0,
+        1.135,
+        0.005
+      ],
+      "tail": [
+        0.0,
+        1.275,
+        0.0
+      ],
+      "connected": true
+    },
+    {
+      "name": "Spine2",
+      "parent": "Spine1",
+      "head": [
+        0.0,
+        1.275,
+        0.0
+      ],
+      "tail": [
+        0.0,
+        1.405,
+        -0.012
+      ],
+      "connected": true
+    },
+    {
+      "name": "Chest",
+      "parent": "Spine2",
+      "head": [
+        0.0,
+        1.405,
+        -0.012
+      ],
+      "tail": [
+        0.0,
+        1.535,
+        -0.014
+      ],
+      "connected": true
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "head": [
+        0.0,
+        1.535,
+        -0.014
+      ],
+      "tail": [
+        0.0,
+        1.6,
+        0.002
+      ],
+      "connected": true
+    },
+    {
+      "name": "Neck1",
+      "parent": "Neck",
+      "head": [
+        0.0,
+        1.6,
+        0.002
+      ],
+      "tail": [
+        0.0,
+        1.662,
+        0.008
+      ],
+      "connected": true
+    },
+    {
+      "name": "Head",
+      "parent": "Neck1",
+      "head": [
+        0.0,
+        1.662,
+        0.008
+      ],
+      "tail": [
+        0.0,
+        1.885,
+        0.005
+      ],
+      "connected": true
+    },
+    {
+      "name": "Jaw",
+      "parent": "Head",
+      "head": [
+        0.0,
+        1.682,
+        0.025
+      ],
+      "tail": [
+        0.0,
+        1.605,
+        0.118
+      ],
+      "connected": false
+    },
+    {
+      "name": "Eye_L",
+      "parent": "Head",
+      "head": [
+        0.032,
+        1.742,
+        0.098
+      ],
+      "tail": [
+        0.032,
+        1.742,
+        0.13
+      ],
+      "connected": false
+    },
+    {
+      "name": "Eye_R",
+      "parent": "Head",
+      "head": [
+        -0.032,
+        1.742,
+        0.098
+      ],
+      "tail": [
+        -0.032,
+        1.742,
+        0.13
+      ],
+      "connected": false
+    },
+    {
+      "name": "Clavicle_L",
+      "parent": "Chest",
+      "head": [
+        0.035,
+        1.493,
+        0.015
+      ],
+      "tail": [
+        0.194,
+        1.448,
+        -0.055
+      ],
+      "connected": false
+    },
+    {
+      "name": "UpperArm_L",
+      "parent": "Clavicle_L",
+      "head": [
+        0.194,
+        1.448,
+        -0.055
+      ],
+      "tail": [
+        0.34,
+        1.44,
+        -0.075
+      ],
+      "connected": true
+    },
+    {
+      "name": "UpperArmTwist_L",
+      "parent": "UpperArm_L",
+      "head": [
+        0.34,
+        1.44,
+        -0.075
+      ],
+      "tail": [
+        0.48,
+        1.433,
+        -0.095
+      ],
+      "connected": true
+    },
+    {
+      "name": "ForeArm_L",
+      "parent": "UpperArmTwist_L",
+      "head": [
+        0.48,
+        1.433,
+        -0.095
+      ],
+      "tail": [
+        0.61,
+        1.428,
+        -0.072
+      ],
+      "connected": true
+    },
+    {
+      "name": "ForeArmTwist_L",
+      "parent": "ForeArm_L",
+      "head": [
+        0.61,
+        1.428,
+        -0.072
+      ],
+      "tail": [
+        0.74,
+        1.422,
+        -0.048
+      ],
+      "connected": true
+    },
+    {
+      "name": "Hand_L",
+      "parent": "ForeArmTwist_L",
+      "head": [
+        0.74,
+        1.422,
+        -0.048
+      ],
+      "tail": [
+        0.818,
+        1.415,
+        -0.048
+      ],
+      "connected": true
+    },
+    {
+      "name": "Thumb1_L",
+      "parent": "Hand_L",
+      "head": [
+        0.768,
+        1.408,
+        -0.012
+      ],
+      "tail": [
+        0.808,
+        1.394,
+        0.004
+      ],
+      "connected": false
+    },
+    {
+      "name": "Thumb2_L",
+      "parent": "Thumb1_L",
+      "head": [
+        0.808,
+        1.394,
+        0.004
+      ],
+      "tail": [
+        0.835,
+        1.382,
+        0.012
+      ],
+      "connected": true
+    },
+    {
+      "name": "Thumb3_L",
+      "parent": "Thumb2_L",
+      "head": [
+        0.835,
+        1.382,
+        0.012
+      ],
+      "tail": [
+        0.861,
+        1.372,
+        0.018
+      ],
+      "connected": true
+    },
+    {
+      "name": "IndexMeta_L",
+      "parent": "Hand_L",
+      "head": [
+        0.766,
+        1.422,
+        -0.025
+      ],
+      "tail": [
+        0.84,
+        1.414,
+        -0.024
+      ],
+      "connected": false
+    },
+    {
+      "name": "Index1_L",
+      "parent": "IndexMeta_L",
+      "head": [
+        0.84,
+        1.414,
+        -0.024
+      ],
+      "tail": [
+        0.874,
+        1.409,
+        -0.024
+      ],
+      "connected": true
+    },
+    {
+      "name": "Index2_L",
+      "parent": "Index1_L",
+      "head": [
+        0.874,
+        1.409,
+        -0.024
+      ],
+      "tail": [
+        0.905,
+        1.404,
+        -0.025
+      ],
+      "connected": true
+    },
+    {
+      "name": "Index3_L",
+      "parent": "Index2_L",
+      "head": [
+        0.905,
+        1.404,
+        -0.025
+      ],
+      "tail": [
+        0.936,
+        1.398,
+        -0.024
+      ],
+      "connected": true
+    },
+    {
+      "name": "MiddleMeta_L",
+      "parent": "Hand_L",
+      "head": [
+        0.766,
+        1.422,
+        -0.045
+      ],
+      "tail": [
+        0.844,
+        1.414,
+        -0.048
+      ],
+      "connected": false
+    },
+    {
+      "name": "Middle1_L",
+      "parent": "MiddleMeta_L",
+      "head": [
+        0.844,
+        1.414,
+        -0.048
+      ],
+      "tail": [
+        0.88,
+        1.411,
+        -0.048
+      ],
+      "connected": true
+    },
+    {
+      "name": "Middle2_L",
+      "parent": "Middle1_L",
+      "head": [
+        0.88,
+        1.411,
+        -0.048
+      ],
+      "tail": [
+        0.913,
+        1.406,
+        -0.048
+      ],
+      "connected": true
+    },
+    {
+      "name": "Middle3_L",
+      "parent": "Middle2_L",
+      "head": [
+        0.913,
+        1.406,
+        -0.048
+      ],
+      "tail": [
+        0.947,
+        1.401,
+        -0.048
+      ],
+      "connected": true
+    },
+    {
+      "name": "RingMeta_L",
+      "parent": "Hand_L",
+      "head": [
+        0.766,
+        1.421,
+        -0.062
+      ],
+      "tail": [
+        0.838,
+        1.411,
+        -0.071
+      ],
+      "connected": false
+    },
+    {
+      "name": "Ring1_L",
+      "parent": "RingMeta_L",
+      "head": [
+        0.838,
+        1.411,
+        -0.071
+      ],
+      "tail": [
+        0.872,
+        1.409,
+        -0.071
+      ],
+      "connected": true
+    },
+    {
+      "name": "Ring2_L",
+      "parent": "Ring1_L",
+      "head": [
+        0.872,
+        1.409,
+        -0.071
+      ],
+      "tail": [
+        0.904,
+        1.405,
+        -0.071
+      ],
+      "connected": true
+    },
+    {
+      "name": "Ring3_L",
+      "parent": "Ring2_L",
+      "head": [
+        0.904,
+        1.405,
+        -0.071
+      ],
+      "tail": [
+        0.937,
+        1.401,
+        -0.072
+      ],
+      "connected": true
+    },
+    {
+      "name": "PinkyMeta_L",
+      "parent": "Hand_L",
+      "head": [
+        0.766,
+        1.419,
+        -0.076
+      ],
+      "tail": [
+        0.832,
+        1.408,
+        -0.092
+      ],
+      "connected": false
+    },
+    {
+      "name": "Pinky1_L",
+      "parent": "PinkyMeta_L",
+      "head": [
+        0.832,
+        1.408,
+        -0.092
+      ],
+      "tail": [
+        0.859,
+        1.406,
+        -0.092
+      ],
+      "connected": true
+    },
+    {
+      "name": "Pinky2_L",
+      "parent": "Pinky1_L",
+      "head": [
+        0.859,
+        1.406,
+        -0.092
+      ],
+      "tail": [
+        0.886,
+        1.404,
+        -0.092
+      ],
+      "connected": true
+    },
+    {
+      "name": "Pinky3_L",
+      "parent": "Pinky2_L",
+      "head": [
+        0.886,
+        1.404,
+        -0.092
+      ],
+      "tail": [
+        0.913,
+        1.401,
+        -0.092
+      ],
+      "connected": true
+    },
+    {
+      "name": "UpLeg_L",
+      "parent": "Hips",
+      "head": [
+        0.103,
+        0.9,
+        -0.009
+      ],
+      "tail": [
+        0.105,
+        0.705,
+        -0.012
+      ],
+      "connected": false
+    },
+    {
+      "name": "UpLegTwist_L",
+      "parent": "UpLeg_L",
+      "head": [
+        0.105,
+        0.705,
+        -0.012
+      ],
+      "tail": [
+        0.103,
+        0.51,
+        -0.017
+      ],
+      "connected": true
+    },
+    {
+      "name": "Leg_L",
+      "parent": "UpLegTwist_L",
+      "head": [
+        0.103,
+        0.51,
+        -0.017
+      ],
+      "tail": [
+        0.119,
+        0.295,
+        -0.05
+      ],
+      "connected": true
+    },
+    {
+      "name": "LegTwist_L",
+      "parent": "Leg_L",
+      "head": [
+        0.119,
+        0.295,
+        -0.05
+      ],
+      "tail": [
+        0.134,
+        0.082,
+        -0.082
+      ],
+      "connected": true
+    },
+    {
+      "name": "Foot_L",
+      "parent": "LegTwist_L",
+      "head": [
+        0.134,
+        0.082,
+        -0.082
+      ],
+      "tail": [
+        0.184,
+        0.028,
+        0.082
+      ],
+      "connected": true
+    },
+    {
+      "name": "ToeBase_L",
+      "parent": "Foot_L",
+      "head": [
+        0.184,
+        0.028,
+        0.082
+      ],
+      "tail": [
+        0.198,
+        0.026,
+        0.148
+      ],
+      "connected": true
+    },
+    {
+      "name": "Clavicle_R",
+      "parent": "Chest",
+      "head": [
+        -0.035,
+        1.493,
+        0.015
+      ],
+      "tail": [
+        -0.194,
+        1.448,
+        -0.055
+      ],
+      "connected": false
+    },
+    {
+      "name": "UpperArm_R",
+      "parent": "Clavicle_R",
+      "head": [
+        -0.194,
+        1.448,
+        -0.055
+      ],
+      "tail": [
+        -0.34,
+        1.44,
+        -0.075
+      ],
+      "connected": true
+    },
+    {
+      "name": "UpperArmTwist_R",
+      "parent": "UpperArm_R",
+      "head": [
+        -0.34,
+        1.44,
+        -0.075
+      ],
+      "tail": [
+        -0.48,
+        1.433,
+        -0.095
+      ],
+      "connected": true
+    },
+    {
+      "name": "ForeArm_R",
+      "parent": "UpperArmTwist_R",
+      "head": [
+        -0.48,
+        1.433,
+        -0.095
+      ],
+      "tail": [
+        -0.61,
+        1.428,
+        -0.072
+      ],
+      "connected": true
+    },
+    {
+      "name": "ForeArmTwist_R",
+      "parent": "ForeArm_R",
+      "head": [
+        -0.61,
+        1.428,
+        -0.072
+      ],
+      "tail": [
+        -0.74,
+        1.422,
+        -0.048
+      ],
+      "connected": true
+    },
+    {
+      "name": "Hand_R",
+      "parent": "ForeArmTwist_R",
+      "head": [
+        -0.74,
+        1.422,
+        -0.048
+      ],
+      "tail": [
+        -0.818,
+        1.415,
+        -0.048
+      ],
+      "connected": true
+    },
+    {
+      "name": "Thumb1_R",
+      "parent": "Hand_R",
+      "head": [
+        -0.768,
+        1.408,
+        -0.012
+      ],
+      "tail": [
+        -0.808,
+        1.394,
+        0.004
+      ],
+      "connected": false
+    },
+    {
+      "name": "Thumb2_R",
+      "parent": "Thumb1_R",
+      "head": [
+        -0.808,
+        1.394,
+        0.004
+      ],
+      "tail": [
+        -0.835,
+        1.382,
+        0.012
+      ],
+      "connected": true
+    },
+    {
+      "name": "Thumb3_R",
+      "parent": "Thumb2_R",
+      "head": [
+        -0.835,
+        1.382,
+        0.012
+      ],
+      "tail": [
+        -0.861,
+        1.372,
+        0.018
+      ],
+      "connected": true
+    },
+    {
+      "name": "IndexMeta_R",
+      "parent": "Hand_R",
+      "head": [
+        -0.766,
+        1.422,
+        -0.025
+      ],
+      "tail": [
+        -0.84,
+        1.414,
+        -0.024
+      ],
+      "connected": false
+    },
+    {
+      "name": "Index1_R",
+      "parent": "IndexMeta_R",
+      "head": [
+        -0.84,
+        1.414,
+        -0.024
+      ],
+      "tail": [
+        -0.874,
+        1.409,
+        -0.024
+      ],
+      "connected": true
+    },
+    {
+      "name": "Index2_R",
+      "parent": "Index1_R",
+      "head": [
+        -0.874,
+        1.409,
+        -0.024
+      ],
+      "tail": [
+        -0.905,
+        1.404,
+        -0.025
+      ],
+      "connected": true
+    },
+    {
+      "name": "Index3_R",
+      "parent": "Index2_R",
+      "head": [
+        -0.905,
+        1.404,
+        -0.025
+      ],
+      "tail": [
+        -0.936,
+        1.398,
+        -0.024
+      ],
+      "connected": true
+    },
+    {
+      "name": "MiddleMeta_R",
+      "parent": "Hand_R",
+      "head": [
+        -0.766,
+        1.422,
+        -0.045
+      ],
+      "tail": [
+        -0.844,
+        1.414,
+        -0.048
+      ],
+      "connected": false
+    },
+    {
+      "name": "Middle1_R",
+      "parent": "MiddleMeta_R",
+      "head": [
+        -0.844,
+        1.414,
+        -0.048
+      ],
+      "tail": [
+        -0.88,
+        1.411,
+        -0.048
+      ],
+      "connected": true
+    },
+    {
+      "name": "Middle2_R",
+      "parent": "Middle1_R",
+      "head": [
+        -0.88,
+        1.411,
+        -0.048
+      ],
+      "tail": [
+        -0.913,
+        1.406,
+        -0.048
+      ],
+      "connected": true
+    },
+    {
+      "name": "Middle3_R",
+      "parent": "Middle2_R",
+      "head": [
+        -0.913,
+        1.406,
+        -0.048
+      ],
+      "tail": [
+        -0.947,
+        1.401,
+        -0.048
+      ],
+      "connected": true
+    },
+    {
+      "name": "RingMeta_R",
+      "parent": "Hand_R",
+      "head": [
+        -0.766,
+        1.421,
+        -0.062
+      ],
+      "tail": [
+        -0.838,
+        1.411,
+        -0.071
+      ],
+      "connected": false
+    },
+    {
+      "name": "Ring1_R",
+      "parent": "RingMeta_R",
+      "head": [
+        -0.838,
+        1.411,
+        -0.071
+      ],
+      "tail": [
+        -0.872,
+        1.409,
+        -0.071
+      ],
+      "connected": true
+    },
+    {
+      "name": "Ring2_R",
+      "parent": "Ring1_R",
+      "head": [
+        -0.872,
+        1.409,
+        -0.071
+      ],
+      "tail": [
+        -0.904,
+        1.405,
+        -0.071
+      ],
+      "connected": true
+    },
+    {
+      "name": "Ring3_R",
+      "parent": "Ring2_R",
+      "head": [
+        -0.904,
+        1.405,
+        -0.071
+      ],
+      "tail": [
+        -0.937,
+        1.401,
+        -0.072
+      ],
+      "connected": true
+    },
+    {
+      "name": "PinkyMeta_R",
+      "parent": "Hand_R",
+      "head": [
+        -0.766,
+        1.419,
+        -0.076
+      ],
+      "tail": [
+        -0.832,
+        1.408,
+        -0.092
+      ],
+      "connected": false
+    },
+    {
+      "name": "Pinky1_R",
+      "parent": "PinkyMeta_R",
+      "head": [
+        -0.832,
+        1.408,
+        -0.092
+      ],
+      "tail": [
+        -0.859,
+        1.406,
+        -0.092
+      ],
+      "connected": true
+    },
+    {
+      "name": "Pinky2_R",
+      "parent": "Pinky1_R",
+      "head": [
+        -0.859,
+        1.406,
+        -0.092
+      ],
+      "tail": [
+        -0.886,
+        1.404,
+        -0.092
+      ],
+      "connected": true
+    },
+    {
+      "name": "Pinky3_R",
+      "parent": "Pinky2_R",
+      "head": [
+        -0.886,
+        1.404,
+        -0.092
+      ],
+      "tail": [
+        -0.913,
+        1.401,
+        -0.092
+      ],
+      "connected": true
+    },
+    {
+      "name": "UpLeg_R",
+      "parent": "Hips",
+      "head": [
+        -0.103,
+        0.9,
+        -0.009
+      ],
+      "tail": [
+        -0.105,
+        0.705,
+        -0.012
+      ],
+      "connected": false
+    },
+    {
+      "name": "UpLegTwist_R",
+      "parent": "UpLeg_R",
+      "head": [
+        -0.105,
+        0.705,
+        -0.012
+      ],
+      "tail": [
+        -0.103,
+        0.51,
+        -0.017
+      ],
+      "connected": true
+    },
+    {
+      "name": "Leg_R",
+      "parent": "UpLegTwist_R",
+      "head": [
+        -0.103,
+        0.51,
+        -0.017
+      ],
+      "tail": [
+        -0.119,
+        0.295,
+        -0.05
+      ],
+      "connected": true
+    },
+    {
+      "name": "LegTwist_R",
+      "parent": "Leg_R",
+      "head": [
+        -0.119,
+        0.295,
+        -0.05
+      ],
+      "tail": [
+        -0.134,
+        0.082,
+        -0.082
+      ],
+      "connected": true
+    },
+    {
+      "name": "Foot_R",
+      "parent": "LegTwist_R",
+      "head": [
+        -0.134,
+        0.082,
+        -0.082
+      ],
+      "tail": [
+        -0.184,
+        0.028,
+        0.082
+      ],
+      "connected": true
+    },
+    {
+      "name": "ToeBase_R",
+      "parent": "Foot_R",
+      "head": [
+        -0.184,
+        0.028,
+        0.082
+      ],
+      "tail": [
+        -0.198,
+        0.026,
+        0.148
+      ],
+      "connected": true
+    }
+  ]
+}

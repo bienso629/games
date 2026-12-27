@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <meta name="description" content="Clean-room Tessendorf FFT ocean and Bruneton-style atmospheric scattering built on PlayCanvas (MIT) with Poly Haven CC0 coastal scans." />
+    <title>Clean Ocean — PlayCanvas FFT &amp; Atmosphere</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #071018;
+            --panel: rgba(9, 20, 29, 0.86);
+            --border: rgba(255, 255, 255, 0.14);
+            --ink: #ecf5f5;
+            --muted: #98aeb8;
+            --accent: #7fd4cb;
+        }
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        canvas#viewport {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        #toolbar {
+            position: fixed;
+            top: 16px;
+            right: 20px;
+            display: flex;
+            gap: 8px;
+        }
+        button {
+            font: inherit;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--ink);
+            background: rgba(9, 20, 29, 0.65);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 8px 12px;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+        }
+        button:hover, button.active, button[aria-pressed="true"] {
+            background: rgba(127, 212, 203, 0.2);
+            border-color: var(--accent);
+        }
+        #preset-bar {
+            position: fixed;
+            bottom: 18px;
+            left: 24px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        #hud {
+            position: fixed;
+            bottom: 20px;
+            right: 24px;
+            text-align: right;
+            font-size: 10px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: rgba(236, 245, 245, 0.78);
+            text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+            line-height: 1.7;
+        }
+        #studio-panel {
+            position: fixed;
+            top: 62px;
+            right: 20px;
+            width: 260px;
+            max-height: calc(100vh - 110px);
+            overflow-y: auto;
+            padding: 16px 18px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            backdrop-filter: blur(16px);
+            font-size: 12px;
+        }
+        #studio-panel[hidden] { display: none; }
+        .row { margin-bottom: 13px; }
+        .row label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            color: var(--ink);
+        }
+        .row output {
+            color: var(--accent);
+            font-variant-numeric: tabular-nums;
+        }
+        .row input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+        .row select {
+            width: 100%;
+            padding: 6px 8px;
+            background: #102433;
+            color: var(--ink);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+        }
+        hr {
+            border: 0;
+            border-top: 1px solid var(--border);
+            margin: 14px 0;
+        }
+        #loader {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            display: grid;
+            place-items: center;
+            z-index: 20;
+            transition: opacity 0.4s ease;
+        }
+        #loader.gone { opacity: 0; pointer-events: none; }
+        #loader[hidden] { display: none; }
+        #loader div {
+            text-align: center;
+            font-size: 13px;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+        #error-overlay {
+            position: fixed;
+            inset: 0;
+            margin: 0;
+            padding: 40px;
+            background: #12080a;
+            color: #ffb8b0;
+            font: 12px/1.6 ui-monospace, monospace;
+            white-space: pre-wrap;
+            overflow: auto;
+            z-index: 30;
+        }
+        #error-overlay[hidden] { display: none; }
+    </style>
+</head>
+<body>
+    <canvas id="viewport" aria-label="Clean-room FFT ocean and atmospheric sky viewport"></canvas>
+
+    <div id="toolbar">
+        <button id="btn-pause" type="button">Pause</button>
+        <button id="btn-mode" type="button">Free Cam</button>
+        <button id="btn-studio" type="button" aria-pressed="false">Studio</button>
+    </div>
+
+    <aside id="studio-panel" hidden>
+        <div class="row">
+            <label for="ctrl-wind"><span>Wind speed (m/s)</span><output for="ctrl-wind">8.5</output></label>
+            <input id="ctrl-wind" type="range" min="1" max="26" step="0.5" value="8.5" />
+        </div>
+        <div class="row">
+            <label for="ctrl-swell"><span>Swell strength</span><output for="ctrl-swell">0.6</output></label>
+            <input id="ctrl-swell" type="range" min="0" max="1.6" step="0.05" value="0.55" />
+        </div>
+        <div class="row">
+            <label for="ctrl-chop"><span>Choppiness</span><output for="ctrl-chop">1.2</output></label>
+            <input id="ctrl-chop" type="range" min="0" max="2.2" step="0.05" value="1.2" />
+        </div>
+        <div class="row">
+            <label for="ctrl-clarity"><span>Water clarity (m)</span><output for="ctrl-clarity">16</output></label>
+            <input id="ctrl-clarity" type="range" min="3" max="35" step="1" value="16" />
+        </div>
+        <hr />
+        <div class="row">
+            <label for="ctrl-sun-el"><span>Sun elevation (deg)</span><output for="ctrl-sun-el">22.0</output></label>
+            <input id="ctrl-sun-el" type="range" min="-8" max="75" step="0.5" value="22" />
+        </div>
+        <div class="row">
+            <label for="ctrl-sun-az"><span>Sun azimuth (deg)</span><output for="ctrl-sun-az">-42</output></label>
+            <input id="ctrl-sun-az" type="range" min="-180" max="180" step="1" value="-42" />
+        </div>
+        <div class="row">
+            <label for="ctrl-haze"><span>Atmospheric haze</span><output for="ctrl-haze">0.9</output></label>
+            <input id="ctrl-haze" type="range" min="0.3" max="2.8" step="0.05" value="0.9" />
+        </div>
+        <hr />
+        <div class="row">
+            <label for="ctrl-quality">FFT resolution</label>
+            <select id="ctrl-quality">
+                <option value="128">128 &times; 128 (Fast)</option>
+                <option value="256" selected>256 &times; 256 (Balanced)</option>
+                <option value="512">512 &times; 512 (Sharp)</option>
+            </select>
+        </div>
+    </aside>
+
+    <nav id="preset-bar" aria-label="Scene presets"></nav>
+
+    <div id="hud">
+        <span id="hud-backend">WebGL2</span> &middot; <span id="hud-fps">--</span> fps<br />
+        WASD walk &middot; Shift run &middot; Space jump &middot; C cam &middot; H studio
+    </div>
+
+    <div id="loader"><div>Synthesizing ocean spectrum and atmosphere...</div></div>
+    <pre id="error-overlay" role="alert" hidden></pre>
+
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>
