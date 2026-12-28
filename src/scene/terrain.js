@@ -262,36 +262,12 @@ float sandNoise(vec2 p) {
     );
 }
 
-// Analytical soft palm shadow (contact mound AO + trunk streak + crown frond star).
+// Soft grounded root-mound contact AO at each palm base (real trunk/frond shadows come from PalmProjectedShadows).
 float palmShadowFactor(vec2 xz, vec4 palm, vec3 L) {
-    if (palm.w <= 0.1 || L.y <= 0.04) return 1.0;
-    vec2 base = palm.xy;
-    float h = palm.z;
-    float leanDirX = cos(palm.w);
-    float leanDirZ = sin(palm.w);
-    vec2 tip = base + vec2(leanDirX, leanDirZ) * 2.1;
-
-    float contactAo = smoothstep(0.35, 1.85, length(xz - base));
-    vec2 sunXZ = L.xz / max(L.y, 0.18);
-    vec2 crownCenter = tip - sunXZ * h;
-
-    // Trunk line segment projection onto sand plane
-    vec2 dSeg = crownCenter - base;
-    float segLen2 = max(dot(dSeg, dSeg), 0.01);
-    float tSeg = clamp(dot(xz - base, dSeg) / segLen2, 0.0, 1.0);
-    float distTrunk = length(xz - (base + dSeg * tSeg));
-    float trunkShadow = smoothstep(0.28, 0.95, distTrunk);
-
-    // Feathery crown frond-star shadow
-    vec2 rel = xz - crownCenter;
-    float r = length(rel);
-    float ang = atan(rel.y, rel.x);
-    float star = 0.5 + 0.5 * cos(ang * 7.0 + palm.w * 2.3);
-    float crownRad = 2.6 + star * 2.35;
-    float crownShadow = smoothstep(crownRad * 0.45, crownRad * 1.15, r);
-
-    float sh = min(trunkShadow, mix(0.28, 1.0, crownShadow));
-    return mix(0.36, 1.0, min(contactAo * 0.35 + 0.65, sh));
+    if (palm.z <= 0.1) return 1.0;
+    float d = length(xz - palm.xy);
+    float contactAo = smoothstep(0.28, 2.25, d);
+    return mix(0.46, 1.0, contactAo);
 }
 
 vec3 toLinear(vec3 srgb) {

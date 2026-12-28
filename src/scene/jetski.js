@@ -449,7 +449,7 @@ function createDynamicMesh(app, name, maxVerts, maxIndices, material) {
 }
 
 export async function createJetski(app, ocean, options = {}) {
-    const url = options.url ?? './assets/models/jetski.glb';
+    const url = options.url ?? './assets/models/jetski.glb?v=2';
     const spawnX = options.x ?? -114.0;
     const spawnZ = options.z ?? 29.0;
     const spawnYaw = options.yaw ?? Math.PI; // Facing seaward (-Z)
@@ -485,6 +485,11 @@ export async function createJetski(app, ocean, options = {}) {
                 mat.diffuse.set(0.095, 0.108, 0.124);
                 mat.gloss = 0.20;
                 mat.metalness = 0.03;
+                mat.update();
+            } else if (mat.name.includes('NozzleBlack')) {
+                mat.diffuse.set(0.036, 0.040, 0.048);
+                mat.gloss = 0.48;
+                mat.metalness = 0.24;
                 mat.update();
             } else if (mat.name.includes('MetalDark')) {
                 if (mi.node?.name?.includes('JetNozzleCone')) {

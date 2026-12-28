@@ -248,7 +248,7 @@ float sampleCoastHeight(vec2 xz) {
     float ss1 = (u + 30.0) / 195.0;
     float surfSpan = exp(-ss1 * ss1);
     float shelfTarget = 1.15 - 0.032 * (-(v + 42.0));
-    float shelfFade = smoothstep(-290.0, -135.0, v) * smoothstep(20.0, -80.0, v) * surfSpan;
+    float shelfFade = smoothstep(-290.0, -135.0, v) * (1.0 - smoothstep(-80.0, 20.0, v)) * surfSpan;
     sandRaw += max(0.0, shelfTarget - sandRaw) * shelfFade * 0.90;
 
     float sandDetail = (coastalFbm(vec2(x * 0.011, z * 0.013)) - 0.48) * 2.1 * smoothstep(-3.0, 1.5, sandRaw)
