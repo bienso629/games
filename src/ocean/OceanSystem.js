@@ -2,7 +2,14 @@ import {
     Entity,
     MeshInstance,
     ShaderMaterial,
+    ShaderUtils,
+    Texture,
+    RenderTarget,
+    drawQuadWithShader,
     SEMANTIC_POSITION,
+    PIXELFORMAT_RGBA8,
+    FILTER_NEAREST,
+    ADDRESS_CLAMP_TO_EDGE,
     CULLFACE_NONE,
     BLEND_NORMAL
 } from 'playcanvas';
@@ -10,10 +17,22 @@ import { OceanFftBand } from './fftGpu.js';
 import { createAdaptiveOceanMesh } from './waterMesh.js';
 import { createFoamTexture } from './foam.js';
 import { buildCpuWaveComponents, evaluateCpuWaveHeight } from './spectrum.js';
-import { OCEAN_SURFACE_VS, OCEAN_SURFACE_FS } from './shaders.js';
+import {
+    FULLSCREEN_QUAD_VS,
+    OCEAN_SURFACE_VS,
+    OCEAN_SURFACE_FS,
+    OCEAN_WAVE_PROBE_FS
+} from './shaders.js';
 
 export const OCEAN_PATCH_0 = 180.0;
 export const OCEAN_PATCH_1 = 37.0;
+
+function bandAmplitudeForWind(base, windSpeed) {
+    // Keep calm/moderate winds intact while softly taming Phillips L^2 low-frequency blowup
+    // so gale/storm presets produce fierce ~2-3m swells without folding or plunging toward seabed.
+    const excess = Math.max(0.0, windSpeed - 10.0);
+    return base / (1.0 + excess * 0.36);
+}
 
 /**
  * Coordinates the two-cascade Tessendorf FFT ocean simulation, adaptive horizon mesh,
@@ -52,6 +71,7 @@ export class OceanSystem {
 
         this._buildBands();
         this._rebuildCpuWaves();
+        this._initWaveProbe();
 
         this.material = new ShaderMaterial({
             uniqueName: 'CleanOceanSurface_v1',
@@ -101,7 +121,7 @@ export class OceanSystem {
                 swellStrength: this.params.swellStrength,
                 swellDirectionDeg: this.params.swellDirectionDeg,
                 swellWavelength: 88.0,
-                amplitude: 0.0042,
+                amplitude: bandAmplitudeForWind(0.0042, this.params.windSpeed),
                 seed: this.params.seed
             }
         });
@@ -114,7 +134,7 @@ export class OceanSystem {
                 windSpeed: Math.max(this.params.windSpeed * 0.72, 2.5),
                 windDirectionDeg: this.params.windDirectionDeg + 21.0,
                 swellStrength: 0.0,
-                amplitude: 0.0028,
+                amplitude: bandAmplitudeForWind(0.0028, this.params.windSpeed * 0.72),
                 smallWaveCutoff: 0.0022,
                 seed: this.params.seed + 7919
             }
@@ -150,6 +170,52 @@ export class OceanSystem {
         m.setParameter('uWindSpeed', this.params.windSpeed);
         m.setParameter('uDeepColor', this.params.deepColor);
         m.setParameter('uShallowColor', this.params.shallowColor);
+        m.setParameter('uJetskiPos', [0.0, 0.0]);
+        m.setParameter('uJetskiFwd', [0.0, 1.0]);
+        m.setParameter('uJetskiSpeed', 0.0);
+        m.setParameter('uJetskiSteer', 0.0);
+        m.setParameter('uJetskiY', 0.0);
+        m.setParameter('uJetskiPitch', 0.0);
+        m.setParameter('uJetskiPos3', [0.0, 0.0, 0.0]);
+        m.setParameter('uJetskiRight', [1.0, 0.0, 0.0]);
+        m.setParameter('uJetskiUp', [0.0, 1.0, 0.0]);
+        m.setParameter('uJetskiFwd3', [0.0, 0.0, 1.0]);
+        m.setParameter('uUnderwaterBlend', 0.0);
+        m.setParameter('uStorm', 0.0);
+        m.setParameter('uLightningFlash', 0.0);
+        m.setParameter('uLightningDir', [0.35, 0.42, -0.84]);
+    }
+
+    setUnderwaterBlend(blend) {
+        this.material.setParameter('uUnderwaterBlend', Math.max(0.0, Math.min(1.0, blend)));
+    }
+
+    setStorm(intensity, lightningFlash = 0.0, lightningDir = null) {
+        const m = this.material;
+        m.setParameter('uStorm', Math.max(0.0, Math.min(1.0, intensity)));
+        m.setParameter('uLightningFlash', Math.max(0.0, lightningFlash));
+        if (lightningDir) m.setParameter('uLightningDir', lightningDir);
+    }
+
+    setJetskiWake(x, z, fwdX, fwdZ, speed, steer, y = 0.0, pitchDeg = 0.0, basis = null) {
+        const m = this.material;
+        m.setParameter('uJetskiPos', [x, z]);
+        m.setParameter('uJetskiFwd', [fwdX, fwdZ]);
+        m.setParameter('uJetskiSpeed', speed);
+        m.setParameter('uJetskiSteer', steer);
+        m.setParameter('uJetskiY', y);
+        m.setParameter('uJetskiPitch', (pitchDeg * Math.PI) / 180.0);
+        if (basis) {
+            m.setParameter('uJetskiPos3', basis.pos);
+            m.setParameter('uJetskiRight', basis.right);
+            m.setParameter('uJetskiUp', basis.up);
+            m.setParameter('uJetskiFwd3', basis.fwd);
+        } else {
+            m.setParameter('uJetskiPos3', [x, y, z]);
+            m.setParameter('uJetskiRight', [fwdZ, 0.0, -fwdX]);
+            m.setParameter('uJetskiUp', [0.0, 1.0, 0.0]);
+            m.setParameter('uJetskiFwd3', [fwdX, 0.0, fwdZ]);
+        }
     }
 
     setParameters(patch) {
@@ -175,14 +241,14 @@ export class OceanSystem {
                 swellStrength: next.swellStrength,
                 swellDirectionDeg: next.swellDirectionDeg,
                 swellWavelength: 88.0,
-                amplitude: 0.0042,
+                amplitude: bandAmplitudeForWind(0.0042, next.windSpeed),
                 seed: next.seed
             });
             this.band1.updateSpectrum({
                 windSpeed: Math.max(next.windSpeed * 0.72, 2.5),
                 windDirectionDeg: next.windDirectionDeg + 21.0,
                 swellStrength: 0.0,
-                amplitude: 0.0028,
+                amplitude: bandAmplitudeForWind(0.0028, next.windSpeed * 0.72),
                 smallWaveCutoff: 0.0022,
                 seed: next.seed + 7919
             });
@@ -212,6 +278,165 @@ export class OceanSystem {
         m.setParameter('uHaze', skySystem.params.haze);
     }
 
+    _initWaveProbe() {
+        const dev = this.device;
+        const gl = dev.gl;
+        this._probePoints = [
+            [0, 0], [0, 1.35], [0, -1.25], [0.55, 0], [-0.55, 0], [0, 0], [0, 0], [0, 0]
+        ];
+        this._probeHeights = null;
+        this._playerHeight = null;
+        this._camHeight = null;
+        this._camNearHeight = null;
+        this._playerProbeSentXZ = [0, 0];
+        this._playerProbeReadyXZ = null;
+        this._camProbeSentXZ = [0, 0];
+        this._camProbeReadyXZ = null;
+        this._camNearProbeSentXZ = [0, 0];
+        this._camNearProbeReadyXZ = null;
+        this._probeBytes = new Uint8Array(8 * 4);
+        this._probeSync = null;
+        this._probePbo = null;
+        this._probeRt = null;
+        this._probeShader = null;
+
+        if (!gl || typeof gl.createBuffer !== 'function' || typeof gl.fenceSync !== 'function') {
+            return;
+        }
+        const tex = new Texture(dev, {
+            name: 'oceanWaveProbe_tex',
+            width: 8,
+            height: 1,
+            format: PIXELFORMAT_RGBA8,
+            mipmaps: false,
+            minFilter: FILTER_NEAREST,
+            magFilter: FILTER_NEAREST,
+            addressU: ADDRESS_CLAMP_TO_EDGE,
+            addressV: ADDRESS_CLAMP_TO_EDGE
+        });
+        this._probeRt = {
+            texture: tex,
+            target: new RenderTarget({ name: 'oceanWaveProbe_rt', colorBuffer: tex, depth: false })
+        };
+        this._probeShader = ShaderUtils.createShader(dev, {
+            uniqueName: 'CleanOceanWaveProbe_v1',
+            attributes: { aPosition: SEMANTIC_POSITION },
+            vertexGLSL: FULLSCREEN_QUAD_VS,
+            fragmentGLSL: OCEAN_WAVE_PROBE_FS
+        });
+        this._probePbo = gl.createBuffer();
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this._probePbo);
+        gl.bufferData(gl.PIXEL_PACK_BUFFER, this._probeBytes.byteLength, gl.STREAM_READ);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    }
+
+    setJetskiProbePoints(center, bow, stern, port, stbd) {
+        this._probePoints[0][0] = center[0]; this._probePoints[0][1] = center[1];
+        this._probePoints[1][0] = bow[0];    this._probePoints[1][1] = bow[1];
+        this._probePoints[2][0] = stern[0];  this._probePoints[2][1] = stern[1];
+        this._probePoints[3][0] = port[0];   this._probePoints[3][1] = port[1];
+        this._probePoints[4][0] = stbd[0];   this._probePoints[4][1] = stbd[1];
+    }
+
+    getJetskiSurfaceHeights() {
+        return this._probeHeights;
+    }
+
+    setPlayerProbePoint(x, z) {
+        this._probePoints[5][0] = x;
+        this._probePoints[5][1] = z;
+    }
+
+    getPlayerSurfaceHeight(x, z) {
+        if (this._playerHeight === null || !this._playerProbeReadyXZ) return null;
+        if (Math.hypot(x - this._playerProbeReadyXZ[0], z - this._playerProbeReadyXZ[1]) > 2.5) return null;
+        return this._playerHeight;
+    }
+
+    getCameraSurfaceHeight(x, z) {
+        if (this._camHeight === null || !this._camProbeReadyXZ) return null;
+        if (Math.hypot(x - this._camProbeReadyXZ[0], z - this._camProbeReadyXZ[1]) > 3.5) return null;
+        return this._camHeight;
+    }
+
+    getCameraNearSurfaceHeight(x, z) {
+        if (this._camNearHeight === null || !this._camNearProbeReadyXZ) return null;
+        if (Math.hypot(x - this._camNearProbeReadyXZ[0], z - this._camNearProbeReadyXZ[1]) > 3.5) return null;
+        return this._camNearHeight;
+    }
+
+    _updateWaveProbe() {
+        const gl = this.device.gl;
+        if (!gl || !this._probeRt || !this._probeShader || !this._probePbo) return;
+
+        // Poll previous async PBO readback without stalling the GPU pipeline.
+        if (this._probeSync) {
+            const status = gl.clientWaitSync(this._probeSync, 0, 0);
+            if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
+                gl.deleteSync(this._probeSync);
+                this._probeSync = null;
+                gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this._probePbo);
+                gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this._probeBytes);
+                gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+                const d = this._probeBytes;
+                const dec = (i) => ((d[i * 4] * 256 + d[i * 4 + 1]) / 65535.0) * 24.0 - 12.0;
+                this._probeHeights = {
+                    center: dec(0),
+                    bow: dec(1),
+                    stern: dec(2),
+                    port: dec(3),
+                    stbd: dec(4)
+                };
+                this._playerHeight = dec(5);
+                this._playerProbeReadyXZ = [this._playerProbeSentXZ[0], this._playerProbeSentXZ[1]];
+                this._camHeight = dec(6);
+                this._camProbeReadyXZ = [this._camProbeSentXZ[0], this._camProbeSentXZ[1]];
+                this._camNearHeight = dec(7);
+                this._camNearProbeReadyXZ = [this._camNearProbeSentXZ[0], this._camNearProbeSentXZ[1]];
+            } else if (status === gl.WAIT_FAILED) {
+                gl.deleteSync(this._probeSync);
+                this._probeSync = null;
+            }
+        }
+
+        // Queue a new 8x1 height evaluation pass when PBO slot is free.
+        if (!this._probeSync) {
+            const scope = this.device.scope;
+            scope.resolve('uProbe0').setValue(this._probePoints[0]);
+            scope.resolve('uProbe1').setValue(this._probePoints[1]);
+            scope.resolve('uProbe2').setValue(this._probePoints[2]);
+            scope.resolve('uProbe3').setValue(this._probePoints[3]);
+            scope.resolve('uProbe4').setValue(this._probePoints[4]);
+            scope.resolve('uProbe5').setValue(this._probePoints[5]);
+            scope.resolve('uProbe6').setValue(this._probePoints[6]);
+            scope.resolve('uProbe7').setValue(this._probePoints[7]);
+            this._playerProbeSentXZ[0] = this._probePoints[5][0];
+            this._playerProbeSentXZ[1] = this._probePoints[5][1];
+            this._camProbeSentXZ[0] = this._probePoints[6][0];
+            this._camProbeSentXZ[1] = this._probePoints[6][1];
+            this._camNearProbeSentXZ[0] = this._probePoints[7][0];
+            this._camNearProbeSentXZ[1] = this._probePoints[7][1];
+            scope.resolve('uSeaLevel').setValue(this.params.seaLevel);
+            scope.resolve('uDisp0').setValue(this.band0.displacement.texture);
+            scope.resolve('uDisp1').setValue(this.band1.displacement.texture);
+            scope.resolve('uPatchSize0').setValue(OCEAN_PATCH_0);
+            scope.resolve('uPatchSize1').setValue(OCEAN_PATCH_1);
+            scope.resolve('uAmplitude').setValue(this.params.amplitude);
+            scope.resolve('uWindSpeed').setValue(this.params.windSpeed);
+            scope.resolve('uTime').setValue(this.time);
+            drawQuadWithShader(this.device, this._probeRt.target, this._probeShader, null, null, 'oceanWaveProbe');
+
+            const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, this._probeRt.target.impl._glFrameBuffer);
+            gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this._probePbo);
+            gl.readPixels(0, 0, 8, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+            gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb);
+            this._probeSync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+            gl.flush();
+        }
+    }
+
     getHeightAt(x, z) {
         return evaluateCpuWaveHeight(this.cpuWaves, x, z, this.time, this.params.seaLevel);
     }
@@ -222,6 +447,13 @@ export class OceanSystem {
         this.band1.update(this.time * 1.12, this.params.choppiness * 0.75);
 
         const pos = cameraEntity.getPosition();
+        const fwd = cameraEntity.forward;
+        this._probePoints[6][0] = pos.x;
+        this._probePoints[6][1] = pos.z;
+        this._probePoints[7][0] = pos.x + fwd.x * 0.35;
+        this._probePoints[7][1] = pos.z + fwd.z * 0.35;
+        this._updateWaveProbe();
+
         const snap = 2.0;
         const snappedX = Math.floor(pos.x / snap) * snap;
         const snappedZ = Math.floor(pos.z / snap) * snap;
@@ -231,6 +463,15 @@ export class OceanSystem {
     }
 
     destroy() {
+        const gl = this.device.gl;
+        if (gl) {
+            if (this._probeSync) gl.deleteSync(this._probeSync);
+            if (this._probePbo) gl.deleteBuffer(this._probePbo);
+        }
+        if (this._probeRt) {
+            this._probeRt.target.destroy();
+            this._probeRt.texture.destroy();
+        }
         this.band0.destroy();
         this.band1.destroy();
         this.foamTex.destroy();

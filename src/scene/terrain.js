@@ -232,6 +232,10 @@ uniform vec3 uSunColor;
 uniform float uSunIntensity;
 uniform float uHaze;
 uniform float uSeaLevel;
+uniform float uUnderwaterBlend;
+uniform float uStorm;
+uniform float uLightningFlash;
+uniform float uTime;
 uniform vec4 uPalmShadow0;
 uniform vec4 uPalmShadow1;
 uniform vec4 uPalmShadow2;
@@ -371,11 +375,27 @@ void main() {
     vec3 nRock = unpackNormalTriplanar(uRockNorm, vWorldPos, geomN, blend, 0.14, 0.72);
     vec3 N = normalize(mix(nSand, nRock, reefZone * 0.65));
 
-    // Glossy sky-reflecting wet swash zone + slightly damp tidal berm line.
+    // Glossy sky-reflecting wet swash zone + slightly damp tidal berm line (drenched during storms).
     float wet = (1.0 - smoothstep(-0.05, 1.35, h)) * smoothstep(-2.4, 0.15, h) * (1.0 - reefZone);
+    wet = max(wet, 0.78 * uStorm * smoothstep(-0.5, 0.25, h));
     float berm = exp(-pow((h - 1.45) / 0.48, 2.0)) * 0.14 * (1.0 - reefZone);
     albedo *= mix(1.0, 0.54, wet) * (1.0 - berm);
     float roughness = mix(mix(0.84, 0.72, reefZone), 0.10, wet);
+
+    float dist = length(view_position - vWorldPos);
+    if (uStorm > 0.001 && h > -0.1 && dist < 34.0) {
+        vec2 gp = vWorldPos.xz * 2.25;
+        vec2 gi = floor(gp);
+        vec2 gf = fract(gp);
+        float gh = sandHash(gi);
+        float gh2 = sandHash(gi + vec2(17.3, 9.1));
+        vec2 gd = gf - vec2(0.24 + gh * 0.52, 0.24 + gh2 * 0.52);
+        float gr = length(gd) + 1e-4;
+        float gage = fract(uTime * (1.4 + gh * 0.7) + gh2 * 3.7);
+        float gring = exp(-pow((gr - gage * 0.36) / 0.06, 2.0)) * (1.0 - gage);
+        float gfade = (1.0 - smoothstep(10.0, 34.0, dist)) * uStorm;
+        N = normalize(N + vec3((gd.x / gr) * gring * gfade * 0.14, 0.0, (gd.y / gr) * gring * gfade * 0.14));
+    }
 
     vec3 L = normalize(uSunDir);
     vec3 V = normalize(view_position - vWorldPos);
@@ -412,14 +432,33 @@ void main() {
     vec3 skyAmb = sampleSkyAmb(vec3(N.x, max(N.y, 0.14), N.z)) * 0.90 * mix(0.72, 1.0, sh);
     vec3 bounce = vec3(0.08, 0.095, 0.095) * (0.25 + 0.75 * max(L.y, 0.0));
     vec3 color = directDiff + directSpec + quartzGlint + wetSkyRefl + albedo * (skyAmb + bounce);
+    if (uStorm > 0.001) {
+        vec3 stormAmb = vec3(0.11, 0.14, 0.17) + vec3(0.45, 0.60, 0.82) * uLightningFlash * 0.55;
+        vec3 stormWetRefl = (vec3(0.08, 0.11, 0.14) + vec3(0.45, 0.62, 0.85) * uLightningFlash * 0.65) * fres * wet * 0.85;
+        vec3 stormColor = albedo * stormAmb + directDiff * 0.18 + directSpec * 0.25 + stormWetRefl;
+        color = mix(color, stormColor, uStorm);
+    }
 
-    // Subtle distance atmospheric haze above water matching ocean horizon.
-    if (h >= -0.05) {
-        float dist = length(view_position - vWorldPos);
-        float fogDensity = 0.00038 + 0.00032 * uHaze;
+    // Smoothly crossfade between atmospheric horizon haze and tropical underwater fog
+    // using the unified uUnderwaterBlend factor so terrain never snaps dry/submerged.
+    if (uUnderwaterBlend < 0.999 && h >= -0.05) {
+        float fogDensity = mix(0.00038 + 0.00032 * uHaze, 0.0036, uStorm);
         float aerial = 1.0 - exp(-dist * fogDensity);
         vec3 horizon = sampleSkyAmb(normalize(vec3(-V.x, max(-V.y, 0.015), -V.z)));
-        color = mix(color, horizon, clamp(aerial * 0.88, 0.0, 1.0));
+        if (uStorm > 0.001) {
+            horizon = mix(horizon, vec3(0.068, 0.092, 0.120) + vec3(0.45, 0.62, 0.85) * uLightningFlash * 0.38, uStorm);
+        }
+        color = mix(color, horizon, clamp(aerial * 0.92, 0.0, 1.0) * (1.0 - uUnderwaterBlend));
+    }
+    if (uUnderwaterBlend > 0.001) {
+        vec3 absorb = exp(-vec3(0.42, 0.13, 0.075) * min(dist, 40.0) * mix(0.24, 0.48, uStorm));
+        float uwSun = mix(0.14, 1.0, smoothstep(-0.14, 0.24, L.y));
+        vec3 sunnyUwFog = vec3(0.022, 0.215, 0.295) * uwSun * (0.45 + 0.55 * uSunColor);
+        vec3 stormUwFog = vec3(0.009, 0.026, 0.036) + vec3(0.036, 0.068, 0.098) * uLightningFlash;
+        vec3 uwFog = mix(sunnyUwFog, stormUwFog, uStorm);
+        float uwFactor = 1.0 - exp(-dist * mix(0.068, 0.145, uStorm));
+        vec3 uwCol = mix(color * absorb, uwFog, clamp(uwFactor, 0.0, 1.0));
+        color = mix(color, uwCol, uUnderwaterBlend);
     }
 
     gl_FragColor = vec4(color, 1.0);
@@ -435,7 +474,7 @@ function loadTexture(app, url) {
             tex.addressV = ADDRESS_REPEAT;
             tex.minFilter = FILTER_LINEAR_MIPMAP_LINEAR;
             tex.magFilter = FILTER_LINEAR;
-            tex.anisotropy = 4;
+            tex.anisotropy = Math.min(16, app.graphicsDevice.maxAnisotropy || 8);
             resolve(tex);
         });
         asset.once('error', (err) => reject(new Error(`Failed to load ${url}: ${err}`)));
@@ -524,6 +563,10 @@ export async function createCoastalTerrain(app) {
     material.setParameter('uRockNorm', rockNorm);
     material.setParameter('uRockArm', rockArm);
     material.setParameter('uSeaLevel', 0.0);
+    material.setParameter('uUnderwaterBlend', 0.0);
+    material.setParameter('uStorm', 0.0);
+    material.setParameter('uLightningFlash', 0.0);
+    material.setParameter('uTime', 0.0);
     for (let i = 0; i < 5; i++) {
         material.setParameter(`uPalmShadow${i}`, [0, 0, 0, 0]);
     }
@@ -545,6 +588,14 @@ export async function createCoastalTerrain(app) {
                 const p = palms[i];
                 material.setParameter(`uPalmShadow${i}`, p ? [p.x, p.z, p.height, p.leanYaw] : [0, 0, 0, 0]);
             }
+        },
+        setUnderwaterBlend(blend) {
+            material.setParameter('uUnderwaterBlend', Math.max(0.0, Math.min(1.0, blend)));
+        },
+        setStorm(intensity, lightningFlash = 0.0, time = 0.0) {
+            material.setParameter('uStorm', Math.max(0.0, Math.min(1.0, intensity)));
+            material.setParameter('uLightningFlash', Math.max(0.0, lightningFlash));
+            material.setParameter('uTime', time);
         },
         syncSky(skySystem) {
             material.setParameter('uSkyViewLut', skySystem.skyViewTexture);

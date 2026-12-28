@@ -14,6 +14,7 @@ import {
     STENCILOP_KEEP,
     STENCILOP_REPLACE,
     StencilParameters,
+    Quat,
     Vec3
 } from 'playcanvas';
 import { sampleCoastMeshHeight, sampleCoastMeshNormal } from './terrain.js';
@@ -129,15 +130,189 @@ function normalizeAngleRad(a) {
     return a;
 }
 
+const AUTO_RUN_HOLD_SEC = 2.0;
+const MAX_RUN_SEC = 60.0;
+const EXHAUST_REST_SEC = 5.0;
+
 /**
  * Pure movement step helper (exported for unit tests).
  * Converts camera-relative input into clamped world position over walkable sandbar depth.
+ * Holding movement continuously for 2s auto-triggers fast running; 60s of running triggers a 5s tired rest.
  */
-export function stepCharacterPhysics(state, input, dt, getGroundHeight = sampleCoastMeshHeight) {
-    const walkSpeed = input.sprint ? 11.5 : 5.6;
+function resolveCharacterObstacles(x, z, vx, vz, charMinY, charMaxY, radius, obstacles) {
+    if (!obstacles || obstacles.length === 0) return { x, z, vx, vz };
+    let px = x;
+    let pz = z;
+    let nvx = vx;
+    let nvz = vz;
+
+    for (let iter = 0; iter < 3; iter++) {
+        let bestPen = 0;
+        let bestNx = 0;
+        let bestNz = 0;
+        for (let i = 0; i < obstacles.length; i++) {
+            const ob = obstacles[i];
+            const obMinY = ob.minY ?? -20.0;
+            const obMaxY = ob.maxY ?? 20.0;
+            if (charMaxY < obMinY || charMinY > obMaxY) continue;
+
+            let dx, dz, dist, pen;
+            if (ob.isBox) {
+                const clX = Math.max(ob.x - ob.hx, Math.min(ob.x + ob.hx, px));
+                const clZ = Math.max(ob.z - ob.hz, Math.min(ob.z + ob.hz, pz));
+                dx = px - clX;
+                dz = pz - clZ;
+                dist = Math.hypot(dx, dz);
+                if (dist >= radius) continue;
+                if (dist < 1e-4) {
+                    const outX = ob.hx - Math.abs(px - ob.x);
+                    const outZ = ob.hz - Math.abs(pz - ob.z);
+                    if (outX < outZ) { dx = px >= ob.x ? 1 : -1; dz = 0; pen = outX + radius; }
+                    else { dx = 0; dz = pz >= ob.z ? 1 : -1; pen = outZ + radius; }
+                    dist = 1.0;
+                } else {
+                    pen = radius - dist;
+                }
+            } else {
+                dx = px - ob.x;
+                dz = pz - ob.z;
+                const minDist = ob.r + radius;
+                const distSq = dx * dx + dz * dz;
+                if (distSq >= minDist * minDist) continue;
+                dist = Math.sqrt(distSq);
+                if (dist < 1e-4) {
+                    const vLen = Math.hypot(nvx, nvz);
+                    dx = vLen > 1e-4 ? -nvx / vLen : 1;
+                    dz = vLen > 1e-4 ? -nvz / vLen : 0;
+                    dist = 1.0;
+                }
+                pen = minDist - dist;
+            }
+            if (pen > bestPen) {
+                bestPen = pen;
+                bestNx = dx / dist;
+                bestNz = dz / dist;
+            }
+        }
+        if (bestPen <= 0) break;
+        px += bestNx * (bestPen + 1e-3);
+        pz += bestNz * (bestPen + 1e-3);
+        const vn = nvx * bestNx + nvz * bestNz;
+        if (vn < 0) {
+            nvx -= bestNx * vn;
+            nvz -= bestNz * vn;
+        }
+    }
+    return { x: px, z: pz, vx: nvx, vz: nvz };
+}
+
+function getSolidRockFloorY(x, z, charBodyY, radius, obstacles) {
+    if (!obstacles || obstacles.length === 0) return -Infinity;
+    let floorY = -Infinity;
+    for (let i = 0; i < obstacles.length; i++) {
+        const ob = obstacles[i];
+        if (ob.maxY === undefined) continue;
+        const r = ob.r * 0.90 + radius * 0.25;
+        const dx = x - ob.x;
+        const dz = z - ob.z;
+        if (dx * dx + dz * dz > r * r) continue;
+        if (charBodyY >= ob.maxY - 0.50 && ob.maxY > floorY) {
+            floorY = ob.maxY;
+        }
+    }
+    return floorY;
+}
+
+export function stepCharacterPhysics(
+    state,
+    input,
+    dt,
+    getGroundHeight = sampleCoastMeshHeight,
+    getWaterHeight = null,
+    obstacles = null
+) {
+    state.moveHoldTime = state.moveHoldTime ?? 0;
+    state.runTimer = state.runTimer ?? 0;
+    state.exhaustTimer = state.exhaustTimer ?? 0;
+    state.isRunning = state.isRunning ?? false;
+    state.isSwimming = state.isSwimming ?? false;
+    state.swimBlend = state.swimBlend ?? 0;
+    state.isDiving = state.isDiving ?? false;
+    state.shiftDiving = state.shiftDiving ?? false;
+    state.diveDepth = state.diveDepth ?? 0;
+    state.diveTargetDepth = state.diveTargetDepth ?? 0;
+    state.divePitchDeg = state.divePitchDeg ?? 0;
+
     const mag = Math.hypot(input.right, input.forward);
     const nx = mag > 1e-4 ? input.right / Math.max(mag, 1.0) : 0;
     const nz = mag > 1e-4 ? input.forward / Math.max(mag, 1.0) : 0;
+
+    const curGround = getGroundHeight(state.x, state.z);
+    const canSwim = typeof getWaterHeight === 'function';
+    const curWaterY = canSwim ? getWaterHeight(state.x, state.z) : -999.0;
+    const curDepth = curWaterY - curGround;
+    if (canSwim) {
+        // Hysteresis prevents rapid walk <-> swim flicker right along chest-deep sandbars.
+        if (!state.isSwimming && curDepth > 1.05) {
+            state.isSwimming = true;
+            state.grounded = true;
+            state.vy = 0;
+            state.jumpHeight = 0;
+            state.isRunning = false;
+            state.exhaustTimer = 0;
+        } else if (state.isSwimming && !state.isDiving && curDepth < 0.78) {
+            state.isSwimming = false;
+            state.moveHoldTime = 0;
+        }
+        // Automatically surface back to swimming/walking if swimmer dives onto a shallow sandbar.
+        if (state.isDiving && curDepth < 1.30) {
+            state.isDiving = false;
+            state.shiftDiving = false;
+            state.diveTargetDepth = 0;
+        }
+        if (state.isDiving) {
+            state.isSwimming = true;
+        }
+    }
+
+    let canMove = true;
+    if (state.isSwimming) {
+        state.exhaustTimer = 0;
+        state.runTimer = Math.max(0, state.runTimer - dt * 2.5);
+        state.isRunning = false;
+        state.moveHoldTime = 0;
+    } else if (state.exhaustTimer > 0) {
+        state.exhaustTimer = Math.max(0, state.exhaustTimer - dt);
+        state.isRunning = false;
+        state.moveHoldTime = 0;
+        canMove = false;
+    } else if (mag > 1e-4) {
+        state.moveHoldTime += dt;
+        const wantRun = Boolean(input.sprint) || state.moveHoldTime >= AUTO_RUN_HOLD_SEC;
+        state.isRunning = wantRun;
+        if (wantRun) {
+            state.runTimer += dt;
+            if (state.runTimer >= MAX_RUN_SEC) {
+                state.runTimer = 0;
+                state.moveHoldTime = 0;
+                state.isRunning = false;
+                state.exhaustTimer = EXHAUST_REST_SEC;
+                canMove = false;
+            }
+        } else {
+            state.runTimer = Math.max(0, state.runTimer - dt * 1.5);
+        }
+    } else {
+        state.moveHoldTime = 0;
+        state.isRunning = false;
+        state.runTimer = Math.max(0, state.runTimer - dt * 2.0);
+    }
+
+    const moveSpeed = !canMove
+        ? 0.0
+        : state.isSwimming
+            ? (state.isRunning ? 6.6 : 4.2)
+            : (state.isRunning ? 11.5 : 5.6);
 
     // Derive world movement vector from camera horizontal yaw (degrees).
     const yawRad = (input.cameraYawDeg * Math.PI) / 180.0;
@@ -146,10 +321,12 @@ export function stepCharacterPhysics(state, input, dt, getGroundHeight = sampleC
     const rightX = Math.cos(yawRad);
     const rightZ = -Math.sin(yawRad);
 
-    const targetVx = (fwdX * nz + rightX * nx) * walkSpeed;
-    const targetVz = (fwdZ * nz + rightZ * nx) * walkSpeed;
+    const targetVx = canMove ? (fwdX * nz + rightX * nx) * moveSpeed : 0.0;
+    const targetVz = canMove ? (fwdZ * nz + rightZ * nx) * moveSpeed : 0.0;
 
-    const accel = mag > 1e-4 ? 12.0 : 10.0;
+    const accel = state.isSwimming
+        ? (mag > 1e-4 ? 6.0 : 4.2)
+        : (canMove && mag > 1e-4 ? (state.isRunning ? 18.0 : 12.0) : 10.0);
     const blend = 1.0 - Math.exp(-accel * dt);
     state.vx += (targetVx - state.vx) * blend;
     state.vz += (targetVz - state.vz) * blend;
@@ -158,8 +335,8 @@ export function stepCharacterPhysics(state, input, dt, getGroundHeight = sampleC
     const nextZ = state.z + state.vz * dt;
     const nextGround = getGroundHeight(nextX, nextZ);
 
-    // Allow walking across the entire sandbar and wading into shallow turquoise water (down to -0.85m).
-    if (nextGround >= -0.85) {
+    // When swimming callback is supplied, character freely enters deep water to swim!
+    if (canSwim || nextGround >= -0.85) {
         state.x = nextX;
         state.z = nextZ;
     } else {
@@ -167,29 +344,98 @@ export function stepCharacterPhysics(state, input, dt, getGroundHeight = sampleC
         state.vz *= 0.2;
     }
 
-    const groundY = getGroundHeight(state.x, state.z);
-    if (input.jump && state.grounded) {
-        state.vy = 6.2;
-        state.grounded = false;
+    // Prevent walking, running, swimming, or diving through solid reef rock colliders.
+    if (obstacles && obstacles.length > 0) {
+        const charMinY = state.isSwimming ? state.y + 0.55 : state.y + 0.08;
+        const charMaxY = state.isSwimming ? state.y + 1.58 : state.y + 1.85;
+        const charRad = state.isSwimming ? 0.62 : 0.48;
+        const hit = resolveCharacterObstacles(state.x, state.z, state.vx, state.vz, charMinY, charMaxY, charRad, obstacles);
+        state.x = hit.x;
+        state.z = hit.z;
+        state.vx = hit.vx;
+        state.vz = hit.vz;
     }
 
-    state.vy -= 17.5 * dt;
-    state.jumpHeight += state.vy * dt;
-    if (state.jumpHeight <= 0) {
+    const groundY = getGroundHeight(state.x, state.z);
+    const speed = Math.hypot(state.vx, state.vz);
+    state.speed = speed;
+
+    if (state.isSwimming) {
+        const waterY = getWaterHeight(state.x, state.z);
+        const depthNow = Math.max(0, waterY - groundY);
+        const targetBlend = (speed > 0.35 || state.isDiving || state.diveDepth > 0.12) ? 1.0 : 0.0;
+        state.swimBlend += (targetBlend - state.swimBlend) * (1.0 - Math.exp(-4.0 * dt));
+        // Measured heights from yenai.glb: SwimIdle chest=1.40m head=1.66m; Swim chest=0.97m head=1.07m.
+        const surfaceOff = -1.46 + state.swimBlend * 0.52;
+        const maxDive = Math.max(0.75, depthNow + surfaceOff - 0.15);
+        if (input.dive && depthNow > 1.30) {
+            state.isDiving = true;
+            state.shiftDiving = true;
+            const baseDepth = Math.max(state.diveTargetDepth, state.diveDepth);
+            state.diveTargetDepth = Math.min(maxDive, baseDepth + 2.2 * dt);
+        } else if (state.shiftDiving && !input.dive) {
+            // Releasing Shift releases dive hold and smoothly buoys character back up to the ocean surface.
+            state.shiftDiving = false;
+            state.diveTargetDepth = 0;
+        }
+
+        if (state.isDiving) {
+            if (input.descend) state.diveTargetDepth += 1.9 * dt;
+            if (input.ascend) state.diveTargetDepth = Math.max(0, state.diveTargetDepth - 1.9 * dt);
+            if (state.diveTargetDepth > 0) {
+                state.diveTargetDepth = Math.max(0.0, Math.min(maxDive, state.diveTargetDepth));
+                state.diveDepth += (state.diveTargetDepth - state.diveDepth) * (1.0 - Math.exp(-3.4 * dt));
+            } else {
+                // Buoyant rise to surface after releasing Shift (or ascending all the way up).
+                state.diveDepth += (0.0 - state.diveDepth) * (1.0 - Math.exp(-2.2 * dt));
+                if (state.diveDepth < 0.04) {
+                    state.diveDepth = 0;
+                    state.isDiving = false;
+                }
+            }
+            const targetPitch = Math.max(-18.0, Math.min(22.0, (state.diveTargetDepth - state.diveDepth) * 14.0));
+            state.divePitchDeg += (targetPitch - state.divePitchDeg) * (1.0 - Math.exp(-4.5 * dt));
+        } else {
+            state.diveTargetDepth = 0;
+            state.diveDepth += (0.0 - state.diveDepth) * (1.0 - Math.exp(-3.5 * dt));
+            if (state.diveDepth < 0.01) state.diveDepth = 0;
+            state.divePitchDeg += (0.0 - state.divePitchDeg) * (1.0 - Math.exp(-4.5 * dt));
+            if (Math.abs(state.divePitchDeg) < 0.05) state.divePitchDeg = 0;
+        }
+        const rockTopY = obstacles
+            ? getSolidRockFloorY(state.x, state.z, state.y + 0.55, 0.62, obstacles)
+            : -Infinity;
+        const minSwimY = Math.max(groundY + (state.isDiving ? 0.08 : 0.0), Number.isFinite(rockTopY) ? rockTopY - 0.52 : -Infinity);
+        const targetY = Math.max(minSwimY, waterY + surfaceOff - state.diveDepth);
+        state.y += (targetY - state.y) * (1.0 - Math.exp(-7.5 * dt));
         state.jumpHeight = 0;
         state.vy = 0;
         state.grounded = true;
+    } else {
+        state.swimBlend = 0;
+        state.isDiving = false;
+        state.diveDepth = 0;
+        state.diveTargetDepth = 0;
+        state.divePitchDeg = 0;
+        if (canMove && input.jump && state.grounded) {
+            state.vy = 6.2;
+            state.grounded = false;
+        }
+        state.vy -= 17.5 * dt;
+        state.jumpHeight += state.vy * dt;
+        if (state.jumpHeight <= 0) {
+            state.jumpHeight = 0;
+            state.vy = 0;
+            state.grounded = true;
+        }
+        state.y = groundY + state.jumpHeight;
     }
 
-    state.y = groundY + state.jumpHeight;
-
-    const speed = Math.hypot(state.vx, state.vz);
-    state.speed = speed;
     if (speed > 0.25) {
-        // Face movement direction cleanly (+Z or -Z model forward handled by modelYawOffset).
         const desiredYaw = Math.atan2(state.vx, state.vz);
         const diff = normalizeAngleRad(desiredYaw - state.yaw);
-        state.yaw = normalizeAngleRad(state.yaw + diff * (1.0 - Math.exp(-12.0 * dt)));
+        const turnRate = state.isSwimming ? 7.5 : 12.0;
+        state.yaw = normalizeAngleRad(state.yaw + diff * (1.0 - Math.exp(-turnRate * dt)));
         state.walkCycle += dt * (2.6 + speed * 1.15);
     } else {
         state.idleTime += dt;
@@ -204,6 +450,7 @@ export async function createPlayerCharacter(app, options = {}) {
     const spawnZ = options.z ?? 86.0;
     const targetHeight = options.height ?? 1.88;
     const modelYawOffsetDeg = options.modelYawOffsetDeg ?? 0;
+    const getWaterHeight = options.getWaterHeight ?? null;
 
     const container = await loadGlbContainer(app, url);
     const modelEntity = container.instantiateRenderEntity({
@@ -235,7 +482,7 @@ export async function createPlayerCharacter(app, options = {}) {
     root.addChild(modelEntity);
     app.root.addChild(root);
 
-    // Wire embedded glTF animation clips (Idle, Walk, Run, Jump) through PlayCanvas AnimComponent.
+    // Wire embedded glTF animation clips (Idle, Walk, Run, Jump, Exhausted) through PlayCanvas AnimComponent.
     const animClips = new Map();
     for (const animAsset of (container.animations || [])) {
         const track = animAsset?.resource;
@@ -255,7 +502,11 @@ export async function createPlayerCharacter(app, options = {}) {
                         { name: 'Idle', speed: 1, loop: true, defaultState: true },
                         { name: 'Walk', speed: 1, loop: true },
                         { name: 'Run', speed: 1, loop: true },
-                        { name: 'Jump', speed: 1.15, loop: false }
+                        { name: 'Jump', speed: 1.15, loop: false },
+                        { name: 'Exhausted', speed: 1, loop: false },
+                        { name: 'Ride', speed: 1, loop: true },
+                        { name: 'SwimIdle', speed: 1, loop: true },
+                        { name: 'Swim', speed: 1, loop: true }
                     ],
                     transitions: [
                         { from: 'START', to: 'Idle' }
@@ -264,7 +515,7 @@ export async function createPlayerCharacter(app, options = {}) {
             ],
             parameters: {}
         }));
-        for (const clipName of ['Idle', 'Walk', 'Run', 'Jump']) {
+        for (const clipName of ['Idle', 'Walk', 'Run', 'Jump', 'Exhausted', 'Ride', 'SwimIdle', 'Swim']) {
             const clip = animClips.get(clipName);
             if (clip) {
                 modelEntity.anim.baseLayer.assignAnimation(clipName, clip);
@@ -276,24 +527,43 @@ export async function createPlayerCharacter(app, options = {}) {
     function syncAnimation() {
         if (!hasAnims || !modelEntity.anim?.baseLayer) return;
         let desired = 'Idle';
-        if (!state.grounded && animClips.has('Jump')) {
+        if (state.isSwimming) {
+            const wantSwim = state.speed > 0.35 || state.isDiving || state.diveDepth > 0.12;
+            desired = (wantSwim && animClips.has('Swim')) ? 'Swim' : (animClips.has('SwimIdle') ? 'SwimIdle' : 'Idle');
+        } else if (state.exhaustTimer > 0 && animClips.has('Exhausted')) {
+            desired = 'Exhausted';
+        } else if (!state.grounded && animClips.has('Jump')) {
             desired = 'Jump';
-        } else if (state.speed > 7.8 && animClips.has('Run')) {
+        } else if ((state.isRunning || state.speed > 7.8) && state.speed > 0.35 && animClips.has('Run')) {
             desired = 'Run';
         } else if (state.speed > 0.35 && animClips.has('Walk')) {
             desired = 'Walk';
         }
 
         if (desired !== currentAnim) {
-            const blend = desired === 'Jump' ? 0.10 : currentAnim === 'Jump' ? 0.16 : 0.22;
+            const blend = desired === 'Jump' ? 0.10 : currentAnim === 'Jump' ? 0.16 : (desired.startsWith('Swim') || currentAnim.startsWith('Swim')) ? 0.42 : 0.22;
             modelEntity.anim.baseLayer.transition(desired, blend);
             currentAnim = desired;
+        }
+
+        if (projectedShadow) {
+            projectedShadow.entity.enabled = !riding && !state.isSwimming && !state.isDiving;
         }
 
         if (currentAnim === 'Walk') {
             modelEntity.anim.speed = Math.max(0.75, Math.min(1.45, state.speed / 4.8));
         } else if (currentAnim === 'Run') {
-            modelEntity.anim.speed = Math.max(0.82, Math.min(1.30, state.speed / 10.5));
+            modelEntity.anim.speed = Math.max(0.88, Math.min(1.30, state.speed / 10.5));
+        } else if (currentAnim === 'Swim') {
+            modelEntity.anim.speed = Math.max(0.80, Math.min(1.38, state.speed / 4.4));
+        } else if (currentAnim === 'Exhausted') {
+            // Keep the 5s panting clip synced directly to the remaining rest countdown at any FPS.
+            const exhClip = animClips.get('Exhausted');
+            if (exhClip) {
+                const u = Math.max(0.0, Math.min(1.0, (EXHAUST_REST_SEC - state.exhaustTimer) / EXHAUST_REST_SEC));
+                modelEntity.anim.speed = 1.0;
+                modelEntity.anim.baseLayer.activeStateCurrentTime = u * exhClip.duration;
+            }
         } else if (currentAnim === 'Jump') {
             // Sync jump clip directly to vertical velocity so pose matches the parabola at any FPS.
             const jumpClip = animClips.get('Jump');
@@ -305,6 +575,86 @@ export async function createPlayerCharacter(app, options = {}) {
         } else {
             modelEntity.anim.speed = 1.0;
         }
+    }
+
+    const armBones = {
+        L: {
+            upper: modelEntity.findByName('UpperArm_L'),
+            fore: modelEntity.findByName('ForeArm_L'),
+            hand: modelEntity.findByName('Hand_L'),
+            gripLocal: new Vec3(0.3378, 0.118, -0.1348)
+        },
+        R: {
+            upper: modelEntity.findByName('UpperArm_R'),
+            fore: modelEntity.findByName('ForeArm_R'),
+            hand: modelEntity.findByName('Hand_R'),
+            gripLocal: new Vec3(-0.3378, 0.118, -0.1348)
+        }
+    };
+    const _vA = new Vec3(), _vB = new Vec3(), _vC = new Vec3(), _vD = new Vec3();
+    const _vS = new Vec3(), _vE = new Vec3(), _vW = new Vec3(), _vT = new Vec3();
+    const _vPole = new Vec3(), _vDir = new Vec3(), _vOldDir = new Vec3(), _vNewDir = new Vec3();
+    const _qDelta = new Quat(), _qCur = new Quat(), _qHand = new Quat();
+
+    function applyTwoBoneArmSteer(sideKey, steeringNode, steerAngleDeg) {
+        const b = armBones[sideKey];
+        if (!b.upper || !b.fore || !b.hand || !steeringNode?.parent) return;
+
+        const rad = (steerAngleDeg * Math.PI) / 180.0;
+        const gx = b.gripLocal.x, gy = b.gripLocal.y, gz = b.gripLocal.z;
+        // Exact rotated grip delta around steeringNode Y-axis in parent (jetski) space.
+        const piv = steeringNode.getLocalPosition();
+        _vA.set(piv.x + gx, piv.y + gy, piv.z + gz);
+        const rx = gx * Math.cos(rad) + gz * Math.sin(rad);
+        const rz = -gx * Math.sin(rad) + gz * Math.cos(rad);
+        _vB.set(piv.x + rx, piv.y + gy, piv.z + rz);
+        const parentWt = steeringNode.parent.getWorldTransform();
+        parentWt.transformPoint(_vA, _vC);
+        parentWt.transformPoint(_vB, _vD);
+        _vT.sub2(_vD, _vC); // world delta from neutral grip -> rotated grip
+
+        _vS.copy(b.upper.getPosition());
+        _vE.copy(b.fore.getPosition());
+        _vW.copy(b.hand.getPosition());
+        _qHand.setFromAxisAngle(steeringNode.up, steerAngleDeg);
+        _qCur.copy(b.hand.getRotation());
+        const targetHandRot = _qHand.clone().mul(_qCur);
+        _vT.add(_vW); // target wrist world position
+
+        const l1 = _vS.distance(_vE);
+        const l2 = _vE.distance(_vW);
+        if (l1 < 0.02 || l2 < 0.02) return;
+
+        _vDir.sub2(_vT, _vS);
+        const dist = Math.max(0.08, Math.min(l1 + l2 - 0.002, _vDir.length()));
+        _vDir.normalize();
+
+        // Preserve current elbow bend plane so the elbow shifts naturally without popping.
+        _vOldDir.sub2(_vE, _vS);
+        _vPole.copy(_vOldDir).sub(_vA.copy(_vDir).mulScalar(_vOldDir.dot(_vDir)));
+        if (_vPole.lengthSq() < 1e-6) _vPole.set(sideKey === 'L' ? 1 : -1, -0.3, -0.5);
+        _vPole.normalize();
+
+        const cosA = Math.max(-1.0, Math.min(1.0, (l1 * l1 + dist * dist - l2 * l2) / (2.0 * l1 * dist)));
+        const sinA = Math.sqrt(Math.max(0.0, 1.0 - cosA * cosA));
+        // Desired new elbow world position
+        _vNewDir.copy(_vDir).mulScalar(cosA).add(_vPole.mulScalar(sinA)).normalize();
+        _vOldDir.normalize();
+        _qDelta.setFromDirections(_vOldDir, _vNewDir);
+        _qCur.copy(b.upper.getRotation());
+        b.upper.setRotation(_qDelta.mul(_qCur));
+
+        // Update forearm toward target wrist from newly rotated elbow position.
+        _vE.copy(b.fore.getPosition());
+        _vW.copy(b.hand.getPosition());
+        _vOldDir.sub2(_vW, _vE).normalize();
+        _vNewDir.sub2(_vT, _vE).normalize();
+        _qDelta.setFromDirections(_vOldDir, _vNewDir);
+        _qCur.copy(b.fore.getRotation());
+        b.fore.setRotation(_qDelta.mul(_qCur));
+
+        // Lock hand & all wrapped fingers/thumb precisely to the rotated handlebar yaw.
+        b.hand.setRotation(targetHandRot);
     }
 
     const sourceMeshInstances = modelEntity.findComponents('render').flatMap((r) => r.meshInstances);
@@ -327,12 +677,24 @@ export async function createPlayerCharacter(app, options = {}) {
         yaw: Math.PI, // Face outward toward the turquoise ocean on spawn
         speed: 0,
         walkCycle: 0,
-        idleTime: 0
+        idleTime: 0,
+        moveHoldTime: 0,
+        runTimer: 0,
+        exhaustTimer: 0,
+        isRunning: false,
+        isSwimming: false,
+        swimBlend: 0,
+        isDiving: false,
+        shiftDiving: false,
+        diveDepth: 0,
+        diveTargetDepth: 0,
+        divePitchDeg: 0
     };
 
     const keys = new Set();
     let jumpQueued = false;
     let enabled = true;
+    let riding = false;
 
     const onKeyDown = (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -351,7 +713,7 @@ export async function createPlayerCharacter(app, options = {}) {
         // Keep the rigid character mesh firmly planted on the sand with zero idle/walk bobbing or rocking.
         // Vertical offset only changes when jumping (state.jumpHeight > 0).
         root.setPosition(state.x, state.y, state.z);
-        root.setEulerAngles(0, (state.yaw * 180.0) / Math.PI, 0);
+        root.setEulerAngles(state.divePitchDeg, (state.yaw * 180.0) / Math.PI, 0);
 
         if (projectedShadow) {
             const groundY = sampleCoastMeshHeight(state.x, state.z);
@@ -369,10 +731,15 @@ export async function createPlayerCharacter(app, options = {}) {
 
     applyVisualTransform();
 
+    let obstacles = [];
+
     return {
         entity: root,
         modelEntity,
         state,
+        setObstacles(list) {
+            obstacles = Array.isArray(list) ? list : [];
+        },
         bounds: {
             rawMinY: minY,
             rawHeight,
@@ -394,6 +761,42 @@ export async function createPlayerCharacter(app, options = {}) {
         setEnabled(flag) {
             enabled = Boolean(flag);
         },
+        get isRiding() {
+            return riding;
+        },
+        mountVehicle(vehicleEntity, localOffset) {
+            riding = true;
+            state.vx = 0; state.vz = 0; state.vy = 0; state.speed = 0;
+            state.moveHoldTime = 0; state.runTimer = 0; state.exhaustTimer = 0; state.isRunning = false;
+            state.grounded = true; state.jumpHeight = 0;
+            root.reparent(vehicleEntity);
+            root.setLocalPosition(localOffset[0], localOffset[1], localOffset[2]);
+            root.setLocalEulerAngles(0, 0, 0);
+            if (projectedShadow) projectedShadow.entity.enabled = false;
+            if (hasAnims && modelEntity.anim?.baseLayer && animClips.has('Ride')) {
+                modelEntity.anim.baseLayer.transition('Ride', 0.14);
+                currentAnim = 'Ride';
+                modelEntity.anim.speed = 1.0;
+            }
+        },
+        dismountVehicle(exitX, exitZ, exitYaw) {
+            riding = false;
+            root.reparent(app.root);
+            if (projectedShadow) projectedShadow.entity.enabled = true;
+            state.x = exitX;
+            state.z = exitZ;
+            state.vx = 0; state.vz = 0; state.vy = 0; state.speed = 0;
+            state.jumpHeight = 0; state.grounded = true;
+            state.yaw = exitYaw;
+            state.y = sampleCoastMeshHeight(exitX, exitZ);
+            state.moveHoldTime = 0; state.runTimer = 0; state.exhaustTimer = 0; state.isRunning = false;
+            if (hasAnims && modelEntity.anim?.baseLayer && currentAnim !== 'Idle') {
+                modelEntity.anim.baseLayer.transition('Idle', 0.14);
+                currentAnim = 'Idle';
+                modelEntity.anim.speed = 1.0;
+            }
+            applyVisualTransform();
+        },
         getFocusPosition(out = new Vec3()) {
             return out.set(state.x, state.y + targetHeight * 0.58, state.z);
         },
@@ -407,6 +810,17 @@ export async function createPlayerCharacter(app, options = {}) {
             state.grounded = true;
             state.yaw = yawRad;
             state.y = sampleCoastMeshHeight(x, z);
+            state.moveHoldTime = 0;
+            state.runTimer = 0;
+            state.exhaustTimer = 0;
+            state.isRunning = false;
+            state.isSwimming = false;
+            state.swimBlend = 0;
+            state.isDiving = false;
+            state.shiftDiving = false;
+            state.diveDepth = 0;
+            state.diveTargetDepth = 0;
+            state.divePitchDeg = 0;
             if (hasAnims && modelEntity.anim?.baseLayer && currentAnim !== 'Idle') {
                 modelEntity.anim.baseLayer.transition('Idle', 0.0);
                 currentAnim = 'Idle';
@@ -414,7 +828,33 @@ export async function createPlayerCharacter(app, options = {}) {
             }
             applyVisualTransform();
         },
+        setDiving(flag) {
+            if (!getWaterHeight) return false;
+            const next = Boolean(flag);
+            if (!next) {
+                state.isDiving = false;
+                state.shiftDiving = false;
+                state.diveTargetDepth = 0;
+                return false;
+            }
+            const gY = sampleCoastMeshHeight(state.x, state.z);
+            const wY = getWaterHeight(state.x, state.z);
+            const depth = wY - gY;
+            if (depth <= 1.30) return false;
+            state.isSwimming = true;
+            state.isDiving = true;
+            state.shiftDiving = false;
+            state.grounded = true;
+            state.vy = 0;
+            state.jumpHeight = 0;
+            state.isRunning = false;
+            state.exhaustTimer = 0;
+            const maxDive = Math.max(0.75, depth - 1.25);
+            state.diveTargetDepth = Math.min(1.65, maxDive);
+            return true;
+        },
         update(dt, cameraYawDeg) {
+            if (riding) return;
             let forward = 0;
             let right = 0;
             if (enabled) {
@@ -423,13 +863,22 @@ export async function createPlayerCharacter(app, options = {}) {
                 if (keys.has('KeyD') || keys.has('ArrowRight')) right += 1;
                 if (keys.has('KeyA') || keys.has('ArrowLeft')) right -= 1;
             }
-            const sprint = enabled && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
-            const jump = jumpQueued;
+            const shiftHeld = enabled && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+            const sprint = !state.isSwimming && shiftHeld;
+            const dive = state.isSwimming && shiftHeld;
+            const ascend = enabled && state.isDiving && keys.has('Space');
+            const descend = enabled && state.isDiving && (keys.has('KeyQ') || keys.has('ControlLeft') || keys.has('ControlRight'));
+            const jump = (state.isDiving || state.isSwimming) ? false : jumpQueued;
             jumpQueued = false;
 
-            stepCharacterPhysics(state, { forward, right, sprint, jump, cameraYawDeg }, dt);
+            stepCharacterPhysics(state, { forward, right, sprint, dive, jump, ascend, descend, cameraYawDeg }, dt, sampleCoastMeshHeight, getWaterHeight, obstacles);
             syncAnimation();
             applyVisualTransform();
+        },
+        syncSteeringHands(steeringNode, steerAngleDeg) {
+            if (!riding || !steeringNode || Math.abs(steerAngleDeg) < 0.05) return;
+            applyTwoBoneArmSteer('L', steeringNode, steerAngleDeg);
+            applyTwoBoneArmSteer('R', steeringNode, steerAngleDeg);
         },
         destroy() {
             window.removeEventListener('keydown', onKeyDown);

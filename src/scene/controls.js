@@ -37,15 +37,46 @@ export const PRESETS = [
         ocean: { windSpeed: 5.5, swellStrength: 0.40, choppiness: 0.88, amplitude: 0.72, clarity: 14.0, foamStrength: 0.52, roughness: 0.038 },
         sky: { sunElevationDeg: -1.6, sunAzimuthDeg: 118, haze: 0.75 },
         view: { pos: [42, 20.0, -172], target: [-92, 3.0, 108], drift: [5.0, 0.5, 3.0] }
+    },
+    {
+        id: 'storm-tempest',
+        name: 'Storm Tempest',
+        storm: 1.0,
+        ocean: {
+            windSpeed: 21.0,
+            swellStrength: 1.05,
+            choppiness: 1.22,
+            amplitude: 0.92,
+            clarity: 6.5,
+            foamStrength: 1.35,
+            roughness: 0.068,
+            deepColor: [0.004, 0.014, 0.025],
+            shallowColor: [0.018, 0.056, 0.074]
+        },
+        sky: { sunElevationDeg: 14.0, sunAzimuthDeg: 132, haze: 2.35 },
+        view: { pos: [-38, 18.0, -142], target: [-96, 3.5, 42], drift: [5.5, 0.35, 2.0] }
     }
 ];
 
-export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMode, onTogglePause }) {
+export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMode, onTogglePause, onToggleDive }) {
+    const contextMenu = document.getElementById('context-menu');
     const presetNav = document.getElementById('preset-bar');
     const panel = document.getElementById('studio-panel');
     const toggleBtn = document.getElementById('btn-studio');
     const modeBtn = document.getElementById('btn-mode');
     const pauseBtn = document.getElementById('btn-pause');
+    const diveBtn = document.getElementById('btn-dive');
+
+    const closeMenu = () => {
+        if (contextMenu) contextMenu.hidden = true;
+    };
+
+    const setBtnLabel = (btn, text) => {
+        if (!btn) return;
+        const label = btn.querySelector('span');
+        if (label) label.textContent = text;
+        else btn.textContent = text;
+    };
 
     const sliders = {
         windSpeed: document.getElementById('ctrl-wind'),
@@ -71,12 +102,14 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
     PRESETS.forEach((p, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.textContent = `${idx + 1}. ${p.name}`;
+        btn.setAttribute('role', 'menuitem');
+        btn.innerHTML = `<span>${idx + 1}. ${p.name}</span><span class="hint">${idx + 1}</span>`;
         btn.dataset.preset = p.id;
         btn.addEventListener('click', () => {
             setActivePreset(p.id);
             syncOutputs(p);
             onPreset(p);
+            closeMenu();
         });
         presetNav.appendChild(btn);
     });
@@ -113,35 +146,85 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
     toggleBtn?.addEventListener('click', () => {
         panel.hidden = !panel.hidden;
         toggleBtn.setAttribute('aria-pressed', String(!panel.hidden));
+        closeMenu();
     });
 
     modeBtn?.addEventListener('click', () => {
         const mode = onToggleMode();
-        modeBtn.textContent = mode === 'follow' ? 'Free Cam' : 'Play Yenai';
+        setBtnLabel(modeBtn, mode === 'follow' ? 'Free Cam' : 'Play Yenai');
+        closeMenu();
+    });
+
+    function setDiveActive(active) {
+        if (!diveBtn) return;
+        const on = Boolean(active);
+        setBtnLabel(diveBtn, on ? 'Surface' : 'Dive');
+        diveBtn.setAttribute('aria-pressed', String(on));
+    }
+
+    diveBtn?.addEventListener('click', () => {
+        if (!onToggleDive) return;
+        setDiveActive(onToggleDive());
+        closeMenu();
     });
 
     pauseBtn?.addEventListener('click', () => {
         const paused = onTogglePause();
-        pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+        setBtnLabel(pauseBtn, paused ? 'Resume' : 'Pause');
+        closeMenu();
+    });
+
+    // Right-click anywhere opens the unified controls & scene context menu clamped inside viewport.
+    window.addEventListener('contextmenu', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+        e.preventDefault();
+        if (!contextMenu) return;
+        contextMenu.hidden = false;
+        const rect = contextMenu.getBoundingClientRect();
+        const pad = 8;
+        const left = Math.max(pad, Math.min(window.innerWidth - rect.width - pad, e.clientX));
+        const top = Math.max(pad, Math.min(window.innerHeight - rect.height - pad, e.clientY));
+        contextMenu.style.left = `${left}px`;
+        contextMenu.style.top = `${top}px`;
+    });
+
+    contextMenu?.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+    });
+
+    window.addEventListener('pointerdown', (e) => {
+        if (!contextMenu || contextMenu.hidden) return;
+        if (e.button === 2) return;
+        if (!contextMenu.contains(e.target)) closeMenu();
     });
 
     window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeMenu();
+            return;
+        }
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
         if (e.key === 'h' || e.key === 'H') {
             panel.hidden = !panel.hidden;
             toggleBtn?.setAttribute('aria-pressed', String(!panel.hidden));
+            closeMenu();
         } else if (e.key === 'c' || e.key === 'C') {
             const mode = onToggleMode();
-            if (modeBtn) modeBtn.textContent = mode === 'follow' ? 'Free Cam' : 'Play Yenai';
+            setBtnLabel(modeBtn, mode === 'follow' ? 'Free Cam' : 'Play Yenai');
+            closeMenu();
+        } else if ((e.key === 'v' || e.key === 'V') && onToggleDive) {
+            setDiveActive(onToggleDive());
+            closeMenu();
         } else if (e.key >= '1' && e.key <= String(PRESETS.length)) {
             const p = PRESETS[Number(e.key) - 1];
             setActivePreset(p.id);
             syncOutputs(p);
             onPreset(p);
+            closeMenu();
         }
     });
 
     setActivePreset(PRESETS[0].id);
     syncOutputs(PRESETS[0]);
-    return { setActivePreset, syncOutputs };
+    return { setActivePreset, syncOutputs, setDiveActive, closeMenu };
 }

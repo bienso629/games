@@ -25,6 +25,9 @@ export class CameraController {
         this.followYaw = 24.0;
         this.followPitch = 12.0;
         this.followDistance = 6.2;
+        this._diveCamBlend = 0.0;
+        this._waveGuard = 0.0;
+        this._getWaterHeight = null;
 
         this._keys = new Set();
         this._dragging = false;
@@ -86,6 +89,10 @@ export class CameraController {
         this.mode = 'follow';
     }
 
+    setWaterHeightSampler(fn) {
+        this._getWaterHeight = typeof fn === 'function' ? fn : null;
+    }
+
     applyPose(posArrOrVec, targetArrOrVec) {
         if (Array.isArray(posArrOrVec)) {
             this.pos.set(posArrOrVec[0], posArrOrVec[1], posArrOrVec[2]);
@@ -127,20 +134,65 @@ export class CameraController {
     update(dt) {
         if (this.mode === 'follow' && this.followTarget) {
             const focus = this.followTarget.getFocusPosition(new Vec3());
+            const st = this.followTarget.state;
+            // Drive camera cleanly above/below the wave near-clip band instead of lingering horizontally at y=waveHeight.
+            const deepDive = Boolean(st?.isDiving && (st.diveDepth || 0.0) >= 0.42);
+            const targetDiveBlend = deepDive ? 1.0 : 0.0;
+            const diveRate = deepDive ? 6.5 : 8.5;
+            this._diveCamBlend += (targetDiveBlend - this._diveCamBlend) * (1.0 - Math.exp(-diveRate * dt));
+            if (this._diveCamBlend < 0.002 && targetDiveBlend === 0.0) this._diveCamBlend = 0.0;
+            if (this._diveCamBlend > 0.998 && targetDiveBlend === 1.0) this._diveCamBlend = 1.0;
+
+            // Smoothly pull closer and level pitch when diving so camera enters cleanly underwater
+            // instead of lingering half-in / half-out of waves at y = 0.
+            const effDist = this.followDistance + (Math.min(this.followDistance, 4.6) - this.followDistance) * this._diveCamBlend;
+            const divePitchTarget = Math.min(this.followPitch, 2.0);
+            const effPitch = this.followPitch + (divePitchTarget - this.followPitch) * this._diveCamBlend;
+
             const yawRad = (this.followYaw * Math.PI) / 180.0;
-            const pitchRad = (this.followPitch * Math.PI) / 180.0;
+            const pitchRad = (effPitch * Math.PI) / 180.0;
             const cosP = Math.cos(pitchRad);
 
-            const desiredX = focus.x + Math.sin(yawRad) * cosP * this.followDistance;
-            const desiredY = focus.y + Math.sin(pitchRad) * this.followDistance;
-            const desiredZ = focus.z + Math.cos(yawRad) * cosP * this.followDistance;
-            const floorY = sampleCoastHeight(desiredX, desiredZ) + 0.75;
-            const clampedY = Math.max(desiredY, floorY, 0.85);
+            const desiredX = focus.x + Math.sin(yawRad) * cosP * effDist;
+            let desiredY = focus.y + Math.sin(pitchRad) * effDist;
+            const desiredZ = focus.z + Math.cos(yawRad) * cosP * effDist;
 
-            const lerp = 1.0 - Math.exp(-10.0 * dt);
-            this.pos.x += (desiredX - this.pos.x) * lerp;
-            this.pos.y += (clampedY - this.pos.y) * lerp;
-            this.pos.z += (desiredZ - this.pos.z) * lerp;
+            // Sample wave height around camera & slightly toward target (fast attack up, gentle release down)
+            // so tall waves never clip through camera nearPlane (0.25m) exposing raw seabed while swimming.
+            let rawWave = 0.0;
+            let localWave = 0.0;
+            if (this._getWaterHeight) {
+                const wCam = this._getWaterHeight(desiredX, desiredZ);
+                const wMid = this._getWaterHeight(desiredX * 0.65 + focus.x * 0.35, desiredZ * 0.65 + focus.z * 0.35);
+                const wFocus = this._getWaterHeight(focus.x, focus.z);
+                localWave = wCam;
+                rawWave = Math.max(0.0, wCam, wMid, wFocus);
+            }
+            const guardRate = rawWave > this._waveGuard ? 16.0 : 2.6;
+            this._waveGuard += (rawWave - this._waveGuard) * (1.0 - Math.exp(-guardRate * dt));
+
+            const floorPad = 0.75 - 0.30 * this._diveCamBlend;
+            const floorY = sampleCoastHeight(desiredX, desiredZ) + floorPad;
+            const surfaceClearMin = Math.max(1.35, this._waveGuard + 1.45);
+            let clampedY;
+            if (deepDive) {
+                // Stay comfortably submerged beneath local wave troughs so crests never slice nearClip.
+                const subMax = Math.max(floorY, localWave - 0.85);
+                clampedY = Math.max(floorY, Math.min(desiredY, subMax));
+            } else {
+                // Surface swimming & surfacing exit stay cleanly above tall crests (zero horizontal waterline slice).
+                clampedY = Math.max(desiredY, floorY, surfaceClearMin);
+            }
+
+            // Extra snappy vertical cross right through the waterline band prevents half-water / half-seabed split frames.
+            const followRate = st?.isSwimming ? 7.2 : 10.0;
+            const inBand = this.pos.y > localWave - 0.85 && this.pos.y < surfaceClearMin;
+            const vertRate = st?.isSwimming ? (inBand ? 24.0 : 8.5) : 10.0;
+            const lerpXZ = 1.0 - Math.exp(-followRate * dt);
+            const lerpY = 1.0 - Math.exp(-vertRate * dt);
+            this.pos.x += (desiredX - this.pos.x) * lerpXZ;
+            this.pos.y += (clampedY - this.pos.y) * lerpY;
+            this.pos.z += (desiredZ - this.pos.z) * lerpXZ;
             this.target.copy(focus);
             this.yaw = this.followYaw;
 

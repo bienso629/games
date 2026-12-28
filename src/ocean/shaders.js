@@ -262,6 +262,180 @@ float sampleCoastHeight(vec2 xz) {
 }
 `;
 
+export const OCEAN_DISPLACEMENT_GLSL = /* glsl */ `
+// Asymmetric shore-aligned surf wave profile: steep shore-facing front, gentle seaward back.
+float surfWaveShape(float p) {
+    return sin(p) + 0.30 * sin(2.0 * p) + 0.08 * sin(3.0 * p);
+}
+
+float surfWaveDeriv(float p) {
+    return cos(p) + 0.60 * cos(2.0 * p) + 0.24 * cos(3.0 * p);
+}
+
+/**
+ * Shared exact displacement formula used by BOTH OCEAN_SURFACE_VS and OCEAN_WAVE_PROBE_FS
+ * so floating watercraft ride the exact rendered FFT + shoaling surf waves with zero drift.
+ */
+vec3 computeOceanDisplacement(
+    vec2 flatXZ,
+    float seaLevel,
+    sampler2D disp0,
+    sampler2D disp1,
+    float patchSize0,
+    float patchSize1,
+    float amplitude,
+    float windSpeed,
+    float timeSec,
+    out float outWaterDepth,
+    out float outSurfBreaker,
+    out vec2 outSurfSlope,
+    out float outSetEnergy
+) {
+    float bedH = sampleCoastHeight(flatXZ);
+    float waterDepth = max(0.0, seaLevel - bedH);
+    float signedD = seaLevel - bedH;
+    float windFactor = smoothstep(5.5, 22.5, windSpeed);
+
+    // Non-repeating multi-frequency wave group modulation so small waves stop early seaward
+    // while occasional strong wave sets surge far up the sloping wet beach (no fixed stopping line).
+    float alongWarp = (coastalFbm(flatXZ * 0.011 + vec2(3.1, -1.7)) - 0.5) * 2.2;
+    float groupSig = 0.52
+                   + 0.28 * sin(timeSec * 0.29 + alongWarp + signedD * 0.18)
+                   + 0.22 * sin(timeSec * 0.17 - alongWarp * 0.68 + 1.45 + signedD * 0.11)
+                   + 0.17 * sin(timeSec * 0.47 + alongWarp * 0.45 + signedD * 0.34);
+    float setEnergy = clamp(groupSig * groupSig * 1.18, 0.10, 1.55);
+
+    // Dynamic beach reach scales with both wind strength and the current wave-set energy.
+    float maxReach = mix(0.10, 0.92, windFactor) * (0.22 + 0.95 * setEnergy);
+    float dryClamp = smoothstep(-maxReach - 0.06, 0.10, -bedH);
+
+    // Calm wind damps waves far out; strong wind smoothly refracts offshore swells into
+    // coherent shore-parallel breaking surf trains that progressively decay as they wash onto the beach.
+    float dampDepth = mix(4.2, 2.2, windFactor);
+    float shoreDamp = smoothstep(0.0, dampDepth, waterDepth);
+    float shoalBoost = 1.0 + windFactor * 0.22 * smoothstep(0.25, 1.8, waterDepth) * smoothstep(7.2, 2.8, waterDepth);
+
+    vec3 d0 = textureLod(disp0, flatXZ / patchSize0, 0.0).xyz;
+    vec3 d1 = textureLod(disp1, flatXZ / patchSize1, 0.0).xyz * 0.65;
+    vec3 disp = (d0 + d1) * amplitude * shoalBoost;
+
+    disp.xz *= mix(mix(0.04, 0.16, windFactor), 1.0, shoreDamp) * dryClamp;
+    disp.y *= mix(mix(0.015, 0.16, windFactor), 1.0, shoreDamp) * dryClamp;
+
+    // Depth-limited soft cap on random FFT displacement (capped in deep water to prevent folded walls).
+    float maxY = min(2.85, mix(0.06, 0.42, windFactor) + waterDepth * mix(0.24, 0.44, windFactor));
+    disp.y = maxY * (disp.y / sqrt(maxY * maxY + disp.y * disp.y + 1e-4));
+    float maxXZ = min(2.30, mix(0.20, 0.90, windFactor) + waterDepth * 0.45);
+    float lenXZ = length(disp.xz);
+    disp.xz *= maxXZ / sqrt(maxXZ * maxXZ + lenXZ * lenXZ + 1e-4);
+
+    // --- Shore-parallel shoaling & decaying breaker trains with variable run-up distance ---
+    float surfBreaker = 0.0;
+    vec2 surfSlope = vec2(0.0);
+    if (bedH < 1.55 && waterDepth < 9.5 && windFactor > 0.005) {
+        float warp = (coastalFbm(flatXZ * 0.014 + vec2(1.7, -0.9)) - 0.5) * 1.45;
+        float speed = mix(1.25, 2.55, windFactor);
+        float waveK = 2.65;
+        float pA = signedD * waveK + timeSec * speed + warp;
+        float pB = signedD * (waveK * 1.38) + timeSec * (speed * 1.18) - warp * 0.65 + 2.1;
+
+        float wA = surfWaveShape(pA);
+        float wB = surfWaveShape(pB) * 0.42;
+        float dwA = surfWaveDeriv(pA);
+        float dwB = surfWaveDeriv(pB) * 0.42 * 1.38;
+
+        float localSet = mix(0.32, 1.38, clamp(setEnergy * 0.72, 0.0, 1.0))
+                       * (0.68 + 0.32 * sin(signedD * 0.48 + timeSec * 0.41 + warp * 0.8));
+        float outerIn = smoothstep(9.2, 4.6, waterDepth);
+        float reachPad = max(0.18, maxReach * 1.05);
+        float decay = pow(clamp((signedD + reachPad) / (5.0 + reachPad), 0.0, 1.0), 0.88);
+        float amp = windFactor * (0.14 + 0.66 * max(amplitude, 0.45)) * outerIn * decay * localSet * dryClamp;
+
+        float swashWave = 0.5 + 0.5 * sin(timeSec * 0.68 + signedD * 0.85 + alongWarp * 0.8);
+        float surgeBase = windFactor * ((setEnergy - 0.42) * 0.48 + (swashWave - 0.5) * 0.24)
+                        * smoothstep(3.2, 0.1, waterDepth) * dryClamp;
+
+        float waveY = (wA + wB) * amp;
+        disp.y += waveY + surgeBase;
+
+        float eps = 1.6;
+        float dDx = (sampleCoastHeight(flatXZ) - sampleCoastHeight(flatXZ + vec2(eps, 0.0))) / eps;
+        float dDz = (sampleCoastHeight(flatXZ) - sampleCoastHeight(flatXZ + vec2(0.0, eps))) / eps;
+        vec2 gradD = vec2(dDx, dDz);
+        float gLen = max(length(gradD), 1e-4);
+        vec2 shoreInDir = -gradD / gLen;
+
+        disp.xz += shoreInDir * max(waveY + max(surgeBase, 0.0), 0.0) * 0.55 * dryClamp;
+        surfSlope = gradD * (dwA + dwB) * waveK * amp;
+
+        float crestHeight = smoothstep(0.18, 0.95, wA + wB * 0.8);
+        float steepFront = smoothstep(0.05, 1.05, dwA + dwB);
+        float breakZone = smoothstep(8.2, 4.2, waterDepth) * smoothstep(-maxReach * 0.95, 0.25, signedD);
+        surfBreaker = crestHeight * steepFront * breakZone * localSet * (0.35 + 0.65 * decay) * windFactor;
+    }
+
+    outWaterDepth = waterDepth;
+    outSurfBreaker = surfBreaker;
+    outSurfSlope = surfSlope;
+    outSetEnergy = setEnergy;
+    return disp;
+}
+`;
+
+export const OCEAN_WAVE_PROBE_FS = /* glsl */ `
+precision highp float;
+
+uniform vec2 uProbe0;
+uniform vec2 uProbe1;
+uniform vec2 uProbe2;
+uniform vec2 uProbe3;
+uniform vec2 uProbe4;
+uniform vec2 uProbe5;
+uniform vec2 uProbe6;
+uniform vec2 uProbe7;
+uniform float uSeaLevel;
+uniform sampler2D uDisp0;
+uniform sampler2D uDisp1;
+uniform float uPatchSize0;
+uniform float uPatchSize1;
+uniform float uAmplitude;
+uniform float uWindSpeed;
+uniform float uTime;
+
+${COAST_HEIGHT_GLSL}
+${OCEAN_DISPLACEMENT_GLSL}
+
+void main() {
+    int idx = int(gl_FragCoord.x);
+    vec2 targetXZ = uProbe0;
+    if (idx == 1) targetXZ = uProbe1;
+    else if (idx == 2) targetXZ = uProbe2;
+    else if (idx == 3) targetXZ = uProbe3;
+    else if (idx == 4) targetXZ = uProbe4;
+    else if (idx == 5) targetXZ = uProbe5;
+    else if (idx == 6) targetXZ = uProbe6;
+    else if (idx >= 7) targetXZ = uProbe7;
+
+    float wd, sb, se;
+    vec2 ss;
+    vec2 flatXZ = targetXZ;
+    vec3 disp = vec3(0.0);
+    // 2 fixed-point steps invert horizontal trochoidal displacement so height matches rendered surface.
+    for (int it = 0; it < 2; it++) {
+        disp = computeOceanDisplacement(flatXZ, uSeaLevel, uDisp0, uDisp1, uPatchSize0, uPatchSize1, uAmplitude, uWindSpeed, uTime, wd, sb, ss, se);
+        flatXZ = targetXZ - disp.xz;
+    }
+    disp = computeOceanDisplacement(flatXZ, uSeaLevel, uDisp0, uDisp1, uPatchSize0, uPatchSize1, uAmplitude, uWindSpeed, uTime, wd, sb, ss, se);
+    float h = uSeaLevel + disp.y;
+
+    float norm = clamp((h + 12.0) / 24.0, 0.0, 1.0);
+    float q = floor(norm * 65535.0 + 0.5);
+    float hi = floor(q / 256.0);
+    float lo = q - hi * 256.0;
+    gl_FragColor = vec4(hi / 255.0, lo / 255.0, 0.0, 1.0);
+}
+`;
+
 export const OCEAN_SURFACE_VS = /* glsl */ `
 attribute vec3 vertex_position;
 
@@ -274,6 +448,7 @@ uniform float uPatchSize0;
 uniform float uPatchSize1;
 uniform float uAmplitude;
 uniform float uWindSpeed;
+uniform float uTime;
 
 varying vec3 vWorldPos;
 varying vec2 vFlatXZ;
@@ -281,93 +456,23 @@ varying float vWaveHeight;
 varying float vWaterDepth;
 varying float vSurfBreaker;
 varying vec2 vSurfSlope;
+varying float vSetEnergy;
 
 ${COAST_HEIGHT_GLSL}
-
-// Asymmetric shore-aligned surf wave profile: steep shore-facing front, gentle seaward back.
-float surfWaveShape(float p) {
-    return sin(p) + 0.30 * sin(2.0 * p) + 0.08 * sin(3.0 * p);
-}
-
-float surfWaveDeriv(float p) {
-    return cos(p) + 0.60 * cos(2.0 * p) + 0.24 * cos(3.0 * p);
-}
+${OCEAN_DISPLACEMENT_GLSL}
 
 void main() {
     vec2 flatXZ = vertex_position.xz + uCameraSnapped.xz;
-    float bedH = sampleCoastHeight(flatXZ);
-    float waterDepth = max(0.0, uSeaLevel - bedH);
-    float windFactor = smoothstep(5.5, 22.5, uWindSpeed);
-
-    // Calm wind damps waves far out; strong wind smoothly refracts offshore swells into
-    // coherent shore-parallel breaking surf trains that progressively decay as they wash onto the beach.
-    float dampDepth = mix(4.2, 2.2, windFactor);
-    float shoreDamp = smoothstep(0.0, dampDepth, waterDepth);
-    float shoalBoost = 1.0 + windFactor * 0.22 * smoothstep(0.25, 1.8, waterDepth) * smoothstep(7.2, 2.8, waterDepth);
-    // Allow energetic surf wash gently up the sloping wet sandbar while staying clamped above dry dunes.
-    float dryClamp = smoothstep(-0.65 * windFactor - 0.04, 0.08, -bedH);
     float dist = length(flatXZ - uCameraSnapped.xz);
     float farDamp = 1.0 - smoothstep(900.0, 2000.0, dist);
 
-    vec3 d0 = textureLod(uDisp0, flatXZ / uPatchSize0, 0.0).xyz;
-    vec3 d1 = textureLod(uDisp1, flatXZ / uPatchSize1, 0.0).xyz * 0.65;
-    vec3 disp = (d0 + d1) * uAmplitude * shoalBoost;
-
-    disp.xz *= mix(mix(0.04, 0.16, windFactor), 1.0, shoreDamp) * dryClamp;
-    disp.y *= mix(mix(0.015, 0.16, windFactor), 1.0, shoreDamp) * dryClamp;
-
-    // Depth-limited soft cap on random FFT displacement across the shallow shelf.
-    float maxY = mix(0.06, 0.42, windFactor) + waterDepth * mix(0.24, 0.50, windFactor);
-    disp.y = maxY * (disp.y / sqrt(maxY * maxY + disp.y * disp.y + 1e-4));
-    float maxXZ = mix(0.20, 0.90, windFactor) + waterDepth * 0.55;
-    float lenXZ = length(disp.xz);
-    disp.xz *= maxXZ / sqrt(maxXZ * maxXZ + lenXZ * lenXZ + 1e-4);
-
-    // --- Shore-parallel shoaling & decaying breaker trains (Snell's Law refraction visual) ---
-    float surfBreaker = 0.0;
-    vec2 surfSlope = vec2(0.0);
-    if (bedH < 0.70 && waterDepth < 9.5 && windFactor > 0.005) {
-        float signedD = uSeaLevel - bedH;
-        // Warp wave phase slightly alongshore so crests bend naturally like real beach sets.
-        float warp = (coastalFbm(flatXZ * 0.014 + vec2(1.7, -0.9)) - 0.5) * 1.45;
-        float speed = mix(1.25, 2.55, windFactor);
-        float waveK = 2.65;
-        float pA = signedD * waveK + uTime * speed + warp;
-        float pB = signedD * (waveK * 1.38) + uTime * (speed * 1.18) - warp * 0.65 + 2.1;
-
-        float wA = surfWaveShape(pA);
-        float wB = surfWaveShape(pB) * 0.42;
-        float dwA = surfWaveDeriv(pA);
-        float dwB = surfWaveDeriv(pB) * 0.42 * 1.38;
-
-        // Modulate sets so stronger wave groups roll in, followed by calmer lulls.
-        float setMod = 0.62 + 0.38 * sin(signedD * 0.55 + uTime * 0.52 + warp * 0.7);
-        // Tallest offshore at the outer breaking bar (depth ~2.4-5.2m), then progressively decaying toward shore!
-        float outerIn = smoothstep(9.2, 4.6, waterDepth);
-        float decay = pow(clamp((signedD + 0.55) / 5.2, 0.0, 1.0), 0.92);
-        float amp = windFactor * (0.14 + 0.68 * max(uAmplitude, 0.45)) * outerIn * decay * setMod * dryClamp;
-
-        float waveY = (wA + wB) * amp;
-        disp.y += waveY;
-
-        // Compute exact seabed depth gradient to push waves forward & derive crisp 3D roller normals.
-        float eps = 1.6;
-        float dDx = (sampleCoastHeight(flatXZ) - sampleCoastHeight(flatXZ + vec2(eps, 0.0))) / eps;
-        float dDz = (sampleCoastHeight(flatXZ) - sampleCoastHeight(flatXZ + vec2(0.0, eps))) / eps;
-        vec2 gradD = vec2(dDx, dDz);
-        float gLen = max(length(gradD), 1e-4);
-        vec2 shoreInDir = -gradD / gLen;
-
-        // Slight shoreward surge displacement on crests (adds physical curling push toward beach).
-        disp.xz += shoreInDir * max(waveY, 0.0) * 0.55 * dryClamp;
-        surfSlope = gradD * (dwA + dwB) * waveK * amp;
-
-        // Breaking whitewater concentrates on the steep shore-facing crest face and fades as wave loses height.
-        float crestHeight = smoothstep(0.18, 0.95, wA + wB * 0.8);
-        float steepFront = smoothstep(0.05, 1.05, dwA + dwB);
-        float breakZone = smoothstep(8.2, 4.2, waterDepth) * smoothstep(-0.35, 0.25, signedD);
-        surfBreaker = crestHeight * steepFront * breakZone * setMod * (0.35 + 0.65 * decay) * windFactor;
-    }
+    float waterDepth, surfBreaker, setEnergy;
+    vec2 surfSlope;
+    vec3 disp = computeOceanDisplacement(
+        flatXZ, uSeaLevel, uDisp0, uDisp1, uPatchSize0, uPatchSize1,
+        uAmplitude, uWindSpeed, uTime,
+        waterDepth, surfBreaker, surfSlope, setEnergy
+    );
 
     disp *= farDamp;
     vec3 worldPos = vec3(flatXZ.x + disp.x, uSeaLevel + disp.y, flatXZ.y + disp.z);
@@ -378,6 +483,7 @@ void main() {
     vWaterDepth = waterDepth;
     vSurfBreaker = surfBreaker;
     vSurfSlope = surfSlope * farDamp;
+    vSetEnergy = setEnergy;
 
     gl_Position = matrix_viewProjection * vec4(worldPos, 1.0);
 }
@@ -414,6 +520,20 @@ uniform float uSunIntensity;
 uniform float uHaze;
 uniform vec3 uDeepColor;
 uniform vec3 uShallowColor;
+uniform vec2 uJetskiPos;
+uniform vec2 uJetskiFwd;
+uniform float uJetskiSpeed;
+uniform float uJetskiSteer;
+uniform float uJetskiY;
+uniform float uJetskiPitch;
+uniform vec3 uJetskiPos3;
+uniform vec3 uJetskiRight;
+uniform vec3 uJetskiUp;
+uniform vec3 uJetskiFwd3;
+uniform float uUnderwaterBlend;
+uniform float uStorm;
+uniform float uLightningFlash;
+uniform vec3 uLightningDir;
 
 varying vec3 vWorldPos;
 varying vec2 vFlatXZ;
@@ -421,6 +541,7 @@ varying float vWaveHeight;
 varying float vWaterDepth;
 varying float vSurfBreaker;
 varying vec2 vSurfSlope;
+varying float vSetEnergy;
 
 const float PI = 3.14159265359;
 
@@ -540,12 +661,33 @@ float computeCaustics(vec2 worldXZ, float depth) {
     return (focus * 0.35 + web * 0.85) * depthFade * max(uSunDir.y, 0.0);
 }
 
+// Procedural concentric expanding raindrop ripples across storm ocean water.
+vec2 rainRippleCell(vec2 p, float t, float seed) {
+    vec2 g = floor(p);
+    vec2 f = fract(p);
+    float h = fract(sin(dot(g + seed, vec2(127.1, 311.7))) * 43758.5453);
+    float h2 = fract(sin(dot(g + seed, vec2(269.5, 183.3))) * 43758.5453);
+    vec2 center = vec2(0.22 + h * 0.56, 0.22 + h2 * 0.56);
+    float age = fract(t * (1.25 + h * 0.65) + h2 * 3.1);
+    vec2 d = f - center;
+    float r = length(d) + 1e-4;
+    float ringR = age * 0.42;
+    float ring = sin((r - ringR) * 58.0) * exp(-pow((r - ringR) / 0.065, 2.0)) * (1.0 - age) * (1.0 - smoothstep(0.32, 0.46, r));
+    return (d / r) * ring;
+}
+
+vec2 rainRippleSlope(vec2 xz, float t) {
+    return (rainRippleCell(xz * 0.92, t, 0.0) + rainRippleCell(xz * 1.55 + vec2(4.7, -2.3), t * 1.15, 19.3)) * 0.42;
+}
+
 void main() {
     vec3 toCam = view_position - vWorldPos;
     float dist = length(toCam);
     vec3 V = toCam / max(dist, 1e-4);
     vec2 screenUv = gl_FragCoord.xy * screen_size.zw;
-    bool underwaterView = view_position.y < (uSeaLevel + vWaveHeight * 0.25) && !gl_FrontFacing;
+    bool uwBack = view_position.y < (uSeaLevel + vWaveHeight + 0.04) && !gl_FrontFacing;
+    float uwBackFade = uwBack ? smoothstep(0.0, 0.16, (uSeaLevel + vWaveHeight + 0.04) - view_position.y) : 0.0;
+    float uwMask = max(clamp(uUnderwaterBlend, 0.0, 1.0), uwBackFade);
 
     // Sample two incommensurate FFT derivative cascades for tiling-free slopes & Jacobian.
     vec2 uv0 = vFlatXZ / uPatchSize0;
@@ -559,7 +701,10 @@ void main() {
 
     float windFactor = smoothstep(5.5, 22.5, uWindSpeed);
     float shoreSlopeDamp = mix(mix(0.35, 0.72, windFactor), 1.0, smoothstep(0.0, mix(2.5, 1.4, windFactor), vWaterDepth));
-    vec2 rawSlope = (dv0.xy + dv1.xy * 0.82) * uAmplitude * shoreSlopeDamp + vSurfSlope + micro;
+    vec2 rainRip = (uStorm > 0.001 && dist < 52.0)
+        ? rainRippleSlope(vFlatXZ, uTime) * uStorm * (1.0 - smoothstep(14.0, 52.0, dist))
+        : vec2(0.0);
+    vec2 rawSlope = (dv0.xy + dv1.xy * 0.82) * uAmplitude * shoreSlopeDamp + vSurfSlope + micro + rainRip;
     float divD = (dv0.z + dv1.z * 0.65) * uAmplitude * shoreSlopeDamp;
     vec2 slope = rawSlope / max(1.0 + divD * uChoppiness * 0.35, 0.35);
 
@@ -571,37 +716,52 @@ void main() {
     float waterLinDepth = getLinearDepth(vWorldPos);
     float opticalThickness = max(0.0, sceneLinDepth - waterLinDepth);
 
-    // --- Underwater camera branch: Snell's window + internal reflection ---
-    if (underwaterView) {
-        vec3 Nu = -N;
+    // --- Underwater camera branch: adapts from luminous tropical Snell's window to murky storm/night depths ---
+    vec3 uwCol = vec3(0.0);
+    if (uwMask > 0.001) {
+        vec3 Nu = normalize(vec3(slope.x * 0.45, -1.0, slope.y * 0.45));
         float cosTheta = max(dot(Nu, V), 0.0);
         // Critical angle for water->air (n1/n2 = 1.333): sin(theta_c) = 0.75 => cos(theta_c) = 0.661.
         vec3 refrDir = refract(-V, Nu, 1.333);
         float hasTransmission = length(refrDir) > 0.01 ? 1.0 : 0.0;
+        vec3 sunnyTrans = sampleAtmosphere(normalize(refrDir)) * uSunIntensity * 0.52;
+        vec3 stormTrans = vec3(0.068, 0.092, 0.120) + vec3(0.42, 0.58, 0.85) * uLightningFlash * 0.95;
         vec3 transmittedSky = hasTransmission > 0.5
-            ? sampleAtmosphere(normalize(refrDir)) * uSunIntensity * 0.45
+            ? mix(sunnyTrans, stormTrans, uStorm)
             : vec3(0.0);
-        float sunSpec = pow(max(dot(normalize(refrDir), normalize(uSunDir)), 0.0), 64.0) * hasTransmission;
-        vec3 internalRefl = uDeepColor * (0.28 + 0.35 * max(uSunDir.y, 0.0));
-        float F = 0.02 + 0.98 * pow(1.0 - cosTheta, 5.0);
-        vec3 col = mix(transmittedSky + uSunColor * sunSpec * 2.0, internalRefl, mix(1.0, F, hasTransmission));
-        float fogFactor = 1.0 - exp(-dist / max(uClarity * 1.4, 2.0));
-        col = mix(col, uDeepColor * 0.35, fogFactor);
-        gl_FragColor = vec4(col, 1.0);
-        return;
+        float sunSpec = pow(max(dot(normalize(refrDir), normalize(uSunDir)), 0.0), 42.0) * hasTransmission * (1.0 - uStorm * 0.92);
+        float uwSun = mix(0.14, 1.0, smoothstep(-0.14, 0.24, uSunDir.y));
+        vec3 sunnyUwFog = vec3(0.022, 0.215, 0.295) * uwSun * (0.45 + 0.55 * uSunColor);
+        vec3 stormUwFog = vec3(0.009, 0.026, 0.036) + vec3(0.036, 0.068, 0.098) * uLightningFlash;
+        vec3 uwFog = mix(sunnyUwFog, stormUwFog, uStorm);
+        float shimmer = 0.86 + 0.14 * sin(vFlatXZ.x * 0.45 + uTime * 1.4) * cos(vFlatXZ.y * 0.38 - uTime * 1.1);
+        vec3 internalRefl = uwFog * (0.95 + 0.42 * shimmer) + uShallowColor * 0.24 * max(uSunDir.y, 0.0) * shimmer * (1.0 - uStorm * 0.85);
+        float F = 0.04 + 0.96 * pow(1.0 - cosTheta, 3.8);
+        uwCol = mix(transmittedSky + uSunColor * sunSpec * 2.2, internalRefl, mix(1.0, F, hasTransmission));
+        float uwFogDens = mix(0.068, 0.145, uStorm);
+        float fogFactor = 1.0 - exp(-dist * uwFogDens);
+        uwCol = mix(uwCol, uwFog, clamp(fogFactor, 0.0, 1.0));
+        if (uwMask >= 0.999) {
+            gl_FragColor = vec4(uwCol, 1.0);
+            return;
+        }
     }
 
-    // --- Refracted seabed & submerged legs via scene color + stepped depth rejection ---
-    float baseRefr = smoothstep(0.0, 0.14, opticalThickness) * 0.0055;
-    float refractAmp = min(baseRefr + opticalThickness * 0.016, 0.032);
-    vec2 refrOffset = N.xz * refractAmp;
+    // --- Refracted seabed & submerged limbs with smooth low-freq normals & discontinuity rejection ---
+    // Keep refraction gentle and clean so shallow limbs never duplicate ghost legs/arms or shred shoulders.
+    vec2 refrSlope = (dv0.xy + dv1.xy * 0.28) * uAmplitude * shoreSlopeDamp + vSurfSlope * 0.45;
+    vec3 refrN = normalize(vec3(-refrSlope.x, 1.0, -refrSlope.y));
+    float baseRefr = smoothstep(0.0, 0.22, opticalThickness) * 0.0020;
+    float refractAmp = min(baseRefr + opticalThickness * 0.0024, 0.0062);
+    vec2 refrOffset = refrN.xz * refractAmp;
     vec2 refrUv = clamp(screenUv + refrOffset, vec2(0.002), vec2(0.998));
     float refrLinDepth = getLinearScreenDepth(refrUv);
-    if (refrLinDepth < waterLinDepth - 0.025) {
-        // Retry with gentler offset before falling back so submerged legs retain wave wobble.
-        vec2 midUv = clamp(screenUv + refrOffset * 0.42, vec2(0.002), vec2(0.998));
+    // Reject cross-silhouette taps (sand pulling submerged leg/arm pixels, or limb pulling dry/background pixels).
+    float depthJump = abs(refrLinDepth - sceneLinDepth);
+    if (refrLinDepth < waterLinDepth - 0.008 || depthJump > 0.30) {
+        vec2 midUv = clamp(screenUv + refrOffset * 0.38, vec2(0.002), vec2(0.998));
         float midDepth = getLinearScreenDepth(midUv);
-        if (midDepth >= waterLinDepth - 0.01) {
+        if (midDepth >= waterLinDepth - 0.006 && abs(midDepth - sceneLinDepth) <= 0.22) {
             refrUv = midUv;
             refrLinDepth = midDepth;
         } else {
@@ -609,8 +769,9 @@ void main() {
             refrLinDepth = sceneLinDepth;
         }
     }
-    float thickness = max(0.0, refrLinDepth - waterLinDepth);
-    vec3 seabedLinear = texture2D(uSceneColorMap, refrUv).rgb;
+    float edgeSoft = 1.0 - smoothstep(0.10, 0.28, abs(refrLinDepth - sceneLinDepth));
+    float thickness = max(0.0, mix(sceneLinDepth, refrLinDepth, edgeSoft) - waterLinDepth);
+    vec3 seabedLinear = mix(texture2D(uSceneColorMap, screenUv).rgb, texture2D(uSceneColorMap, refrUv).rgb, edgeSoft);
 
     // Shallow caustics brightening seabed.
     vec3 approxBedPos = vWorldPos - V * min(thickness, 28.0);
@@ -627,12 +788,16 @@ void main() {
     vec3 scatterBase = mix(uShallowColor, uDeepColor, smoothstep(1.2, 12.0, thickness));
     vec3 skyAmb = sampleAtmosphere(vec3(0.0, 0.65, 0.75)) * 0.28;
     vec3 waterVolume = scatterBase * (uSunColor * 0.55 * sunFactor + skyAmb);
+    if (uStorm > 0.001) {
+        vec3 stormScatter = mix(vec3(0.015, 0.045, 0.062), vec3(0.004, 0.014, 0.025), smoothstep(1.0, 10.0, thickness));
+        waterVolume = mix(waterVolume, stormScatter * (0.45 + uLightningFlash * 0.65), uStorm);
+    }
 
     // Wave-crest subsurface scattering (translucent emerald-cyan glow when backlit).
     vec3 L = normalize(uSunDir);
     float backLight = pow(clamp(dot(V, -L + N * 0.55), 0.0, 1.0), 4.0);
     float crestMask = smoothstep(0.08, 1.15, vWaveHeight + 0.15);
-    vec3 sss = uShallowColor * uSunColor * uSunIntensity * 0.14 * backLight * crestMask * (0.35 + 0.65 * (1.0 - NdotV));
+    vec3 sss = uShallowColor * uSunColor * uSunIntensity * 0.14 * backLight * crestMask * (0.35 + 0.65 * (1.0 - NdotV)) * (1.0 - uStorm * 0.72);
 
     vec3 refracted = mix(waterVolume, seabedLinear, transmittance) + sss;
 
@@ -643,19 +808,34 @@ void main() {
         R = normalize(R);
     }
     vec3 skyRefl = sampleAtmosphere(R);
+    if (uStorm > 0.001) {
+        float boltRefl = pow(max(dot(R, normalize(uLightningDir)), 0.0), 4.5);
+        vec3 stormSkyRefl = mix(vec3(0.068, 0.092, 0.120), vec3(0.024, 0.036, 0.054), smoothstep(0.02, 0.62, R.y));
+        stormSkyRefl += vec3(0.55, 0.72, 1.0) * uLightningFlash * (0.28 + boltRefl * 1.15);
+        skyRefl = mix(skyRefl, stormSkyRefl, uStorm);
+    }
     vec4 ssr = traceScreenReflection(vWorldPos, R, 85.0);
     // Fade SSR out in very shallow beach water to avoid floating self-reflection artifacts near feet/shorts.
     float ssrDepthMask = smoothstep(0.9, 2.6, vWaterDepth);
     vec3 reflected = mix(skyRefl, ssr.rgb, ssr.a * farFade * ssrDepthMask);
 
-    // GGX specular sun glitter path.
+    // GGX specular sun glitter path (dimmed under overcast storm clouds, boosted by lightning strikes).
     vec3 H = normalize(V + L);
     float NdotL = max(dot(N, L), 0.0);
     float NdotH = max(dot(N, H), 0.0);
     float alpha = clamp(uRoughness + (1.0 - farFade) * 0.075, 0.024, 0.32);
     float D = ggxDistribution(NdotH, alpha);
     float G = smithGeometry(NdotV, NdotL, alpha);
-    vec3 specSun = uSunColor * uSunIntensity * 0.55 * (D * G * NdotL) / max(4.0 * NdotV * NdotL + 0.001, 0.001);
+    vec3 specSun = uSunColor * uSunIntensity * 0.55 * (D * G * NdotL) / max(4.0 * NdotV * NdotL + 0.001, 0.001) * (1.0 - uStorm * 0.85);
+    if (uLightningFlash > 0.005) {
+        vec3 BL = normalize(uLightningDir);
+        vec3 BH = normalize(V + BL);
+        float bNdotL = max(dot(N, BL), 0.0);
+        float bNdotH = max(dot(N, BH), 0.0);
+        float bD = ggxDistribution(bNdotH, clamp(alpha * 1.35, 0.04, 0.34));
+        float bG = smithGeometry(NdotV, bNdotL, alpha);
+        specSun += vec3(0.75, 0.88, 1.0) * uLightningFlash * 1.65 * (bD * bG * bNdotL) / max(4.0 * NdotV * bNdotL + 0.001, 0.001);
+    }
     specSun = min(specSun, vec3(9.0));
 
     // Schlick Fresnel for air-water interface (F0 = 0.02).
@@ -691,10 +871,13 @@ void main() {
     float laceWeb = pow(1.0 - abs(laceMacro * 2.0 - 1.0), 3.2) * (0.45 + 0.55 * laceFine);
     float bubbleSig = laceMacro * 0.38 + laceFine * 0.34 + laceSpeck * 0.28;
 
-    // Leading swash edge moves slightly up-beach on surge, then retreats while dissolving away.
+    // Leading swash edge varies freely per wave set: weak ripples stop short seaward,
+    // strong waves surge far onto the wet sand before receding and dissolving away.
     float edgeDist = mix(thickness, surfDepth, 0.32);
-    float scallop = (surfWarp - 0.5) * 0.15 + 0.036 * sin(vFlatXZ.x * 0.42 + vFlatXZ.y * 0.33 + uTime * 0.55);
-    float frontPos = mix(mix(0.24, 0.42, windFactor), 0.025, runup) + scallop;
+    float scallop = (surfWarp - 0.5) * 0.16 + 0.040 * sin(vFlatXZ.x * 0.38 + vFlatXZ.y * 0.31 + uTime * 0.49);
+    float swashReachVar = clamp(0.45 + 0.35 * sin(uTime * 0.27 + surfWarp * 4.2) + 0.28 * sin(uTime * 0.16 - surfWarp * 2.9 + 1.3), 0.04, 1.15);
+    float peakFront = mix(mix(0.30, 0.46, windFactor), -0.02, clamp(vSetEnergy * 0.52 + swashReachVar * 0.48, 0.05, 1.0));
+    float frontPos = mix(mix(0.32, 0.52, windFactor), peakFront, runup) + scallop;
     float dFront = edgeDist - frontPos;
 
     // 1) Delicate broken wispy leading lip that melts into specks on backwash.
@@ -727,26 +910,113 @@ void main() {
     float breakup = texture2D(uFoamTex, vFlatXZ * 0.24 + vec2(uTime * 0.012, -uTime * 0.009)).a;
     float crestNoise = waterFbm(vFlatXZ * 0.65 - vec2(uTime * 0.02, uTime * 0.015));
     float crestFoam = crestFold * smoothstep(0.32, 0.76, crestNoise * (0.55 + 0.65 * breakup)) * 0.85;
+    // --- Jetski Kelvin inverted-V wake (clean straight diverging arms, never tracing the hull silhouette) ---
+    float jetskiFoam = 0.0;
+    float jSpeed = abs(uJetskiSpeed);
+    if (jSpeed > 0.45) {
+        float jDir = uJetskiSpeed >= 0.0 ? 1.0 : -1.0;
+        vec3 jFwd3 = normalize(uJetskiFwd3) * jDir;
+        vec3 jLeft3 = -normalize(uJetskiRight) * jDir;
+        vec3 jUp3 = normalize(uJetskiUp);
+
+        vec3 rel3 = vWorldPos - uJetskiPos3;
+        // Origin of the straight inverted-V near front shoulder where hull cuts water (+1.18 forward, -1.20 reverse).
+        float originOff = jDir > 0.0 ? 1.18 : 1.20;
+        float localFwd = dot(rel3, jFwd3);
+        float localLat = dot(rel3, jLeft3);
+        float localY = dot(rel3, jUp3);
+        float behindL = originOff - localFwd;
+
+        vec2 hFwd = normalize(uJetskiFwd + vec2(1e-6, 0.0)) * jDir;
+        vec2 hLeft = vec2(-hFwd.y, hFwd.x);
+        float transomDist = jDir > 0.0 ? 2.93 : 2.95; // Distance from originOff to stern transom (-1.75)
+        vec3 transomW = uJetskiPos3 - jFwd3 * (transomDist - originOff) - jUp3 * 0.08;
+        vec2 hRel = vWorldPos.xz - transomW.xz;
+        float behindH = transomDist - dot(hRel, hFwd);
+
+        // Seamlessly transition from 3D hull frame (shoulder -> stern) to water-surface XZ frame (diverging V-arms).
+        float aftBlend = smoothstep(2.40, 3.60, behindL);
+        float behind = mix(behindL, behindH, aftBlend);
+
+        if (behind > 0.0 && behind < 20.0) {
+            float spdNorm = clamp(jSpeed / 36.0, 0.0, 1.0);
+            float aftCurveDist = max(0.0, behind - transomDist);
+            float curveGain = mix(0.014, 0.008, uStorm);
+            float curveOffset = uJetskiSteer * jDir * aftCurveDist * aftCurveDist * curveGain;
+            float latH = dot(hRel, hLeft) - curveOffset;
+            float lat = mix(localLat, latH, aftBlend);
+            float absLat = abs(lat);
+
+            // Pure straight diverging inverted-V arms (starts outside front shoulder at 0.64m and widens steadily).
+            float spreadSlope = mix(0.21, 0.27, spdNorm);
+            float armCenter = 0.64 + behind * spreadSlope;
+            float armWidth = 0.068 + behind * 0.036;
+            float armDist = abs(absLat - armCenter);
+
+            // Only show hull-side start when hull actually touches water (fades out cleanly during crest jumps).
+            float hullContact = smoothstep(-0.42, -0.14, localY) * (1.0 - smoothstep(0.12, 0.28, localY));
+            float contactMask = mix(hullContact, 1.0, smoothstep(2.60, 3.30, behind));
+
+            // Multi-scale advected lacy foam breakup.
+            vec2 flowUv = vWorldPos.xz - hFwd * uTime * (1.2 + jSpeed * 0.045);
+            float warp = (waterFbm(flowUv * 2.0) - 0.5) * (0.055 + behind * 0.022);
+            float wMacro = waterFbm(flowUv * 2.3 + vec2(1.3, -0.7));
+            float wLace = waterNoise(flowUv * 9.0 + vec2(uTime * 0.42, -uTime * 0.34));
+            float wSpeck = waterNoise(flowUv * 22.0 - vec2(uTime * 0.30, uTime * 0.48));
+            float streak = exp(-pow((armDist + warp) / armWidth, 2.0));
+
+            float wakeLen = mix(6.0, 18.0, spdNorm);
+            float age = smoothstep(0.8, wakeLen, behind);
+            float texSig = wMacro * 0.44 + wLace * 0.36 + wSpeck * 0.28;
+            float thresh = mix(0.28, 0.84, age);
+            float foamBreak = smoothstep(thresh, thresh + 0.24, texSig);
+            float startFade = smoothstep(0.0, 0.72, behind);
+            float endFade = pow(1.0 - smoothstep(wakeLen * 0.20, wakeLen, behind), 1.24);
+
+            // Keep center channel completely clear inside the diverging V-arms.
+            float innerClear = smoothstep(armCenter - armWidth * 1.45, armCenter - armWidth * 0.45, absLat);
+            float spdFactor = smoothstep(0.45, 7.5, jSpeed);
+            jetskiFoam = clamp(streak * foamBreak * startFade * endFade * innerClear * contactMask * spdFactor * 0.76, 0.0, 0.64);
+        }
+    }
+
     float envFoam = clamp(max(max(swashLip, backwashLace), max(rollerFoam, stormFoam)) * surfPower, 0.0, mix(0.30, 0.78, windFactor));
     envFoam *= smoothstep(0.002, 0.024, thickness);
-    float foamMask = clamp(crestFoam + envFoam, 0.0, 0.85);
+    float stormCrestBoost = mix(1.0, 1.55, uStorm);
+    float foamMask = clamp(crestFoam * stormCrestBoost + envFoam + jetskiFoam, 0.0, 0.94);
 
+    float sunFoamVis = smoothstep(-0.04, 0.10, uSunDir.y) * (1.0 - uStorm * 0.85);
     vec3 skyZenith = sampleAtmosphere(vec3(0.0, 1.0, 0.0));
     vec3 skyHoriz = sampleAtmosphere(vec3(normalize(uSunDir).x, 0.16, normalize(uSunDir).z));
-    vec3 foamLit = uSunColor * uSunIntensity * 0.30 * max(uSunDir.y, 0.14) + skyZenith * 0.52 + skyHoriz * 0.38;
-    color = mix(color, clamp(foamLit, vec3(0.0), vec3(1.85)), foamMask);
+    vec3 foamAmb = skyZenith * 0.52 + skyHoriz * 0.38;
+    vec3 foamDirect = uSunColor * uSunIntensity * 0.30 * max(uSunDir.y, 0.14) * sunFoamVis;
+    vec3 foamLit = foamDirect + foamAmb;
+    if (uStorm > 0.001) {
+        vec3 stormFoamBase = vec3(0.26, 0.31, 0.36) + vec3(0.65, 0.80, 1.0) * uLightningFlash * 0.85;
+        foamLit = mix(foamLit, stormFoamBase, uStorm);
+    }
+    // Dense aerated wake stays slightly crisper than thin foam while strictly inheriting
+    // sun color, sun elevation, and sky ambient (never glowing neon white at dusk or night).
+    float wakeLuma = dot(foamLit, vec3(0.2126, 0.7152, 0.0722));
+    vec3 wakeLit = mix(foamLit, vec3(wakeLuma), 0.22) * 1.12;
+    vec3 finalFoamCol = clamp(mix(foamLit, wakeLit, clamp(jetskiFoam * 2.0, 0.0, 1.0)), vec3(0.0), vec3(1.85));
+    color = mix(color, finalFoamCol, foamMask);
 
-    // --- Aerial perspective matching the horizon atmosphere LUT ---
-    float fogDensity = 0.00038 + 0.00032 * uHaze;
+    // --- Aerial perspective matching the horizon atmosphere LUT (dense slate mist during storm) ---
+    float fogDensity = mix(0.00038 + 0.00032 * uHaze, 0.0036, uStorm);
     float aerial = 1.0 - exp(-dist * fogDensity);
     vec3 horizonSky = sampleAtmosphere(vec3(normalize(-toCam).x, max(normalize(-toCam).y, 0.01), normalize(-toCam).z));
-    color = mix(color, horizonSky, clamp(aerial * 0.92, 0.0, 1.0));
+    if (uStorm > 0.001) {
+        vec3 stormMist = vec3(0.068, 0.092, 0.120) + vec3(0.45, 0.62, 0.85) * uLightningFlash * 0.42;
+        horizonSky = mix(horizonSky, stormMist, uStorm);
+    }
+    color = mix(color, horizonSky, clamp(aerial * 0.94, 0.0, 1.0));
 
     // Soft shoreline feather to eliminate any hard triangle edge while keeping frothy swash lip crisp.
     float shoreAlpha = max(
         smoothstep(0.0, 0.10, max(thickness, vWaterDepth * 0.45)),
         foamMask * smoothstep(0.002, 0.024, thickness)
     );
-    gl_FragColor = vec4(color, shoreAlpha);
+    gl_FragColor = vec4(mix(color, uwCol, uwMask), mix(shoreAlpha, 1.0, uwMask));
 }
 `;

@@ -270,8 +270,40 @@ uniform sampler2D uSkyViewLut;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uSunIntensity;
+uniform float uUnderwaterBlend;
+uniform float uStorm;
+uniform float uTime;
+uniform float uLightningFlash;
+uniform vec3 uLightningDir;
 
 ${ATMO_COMMON_GLSL}
+
+float skyHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+float skyNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), f.x),
+        mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), f.x),
+        f.y
+    );
+}
+
+float skyFbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.52;
+    mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+    for (int i = 0; i < 5; i++) {
+        v += a * skyNoise(p);
+        p = rot * p * 2.07 + vec2(4.1, -2.7);
+        a *= 0.48;
+    }
+    return v;
+}
 
 void main() {
     #ifdef PREPASS_PASS
@@ -288,9 +320,51 @@ void main() {
     float disc = smoothstep(0.99982, 0.99993, cosAngle);
     float limb = smoothstep(0.99982, 0.99999, cosAngle);
     float halo = pow(max(cosAngle, 0.0), 640.0) * 1.8 + pow(max(cosAngle, 0.0), 48.0) * 0.09;
-    float sunVis = smoothstep(-0.025, 0.03, dir.y) * smoothstep(-0.04, 0.02, sunD.y);
+    float sunVis = smoothstep(-0.025, 0.03, dir.y) * smoothstep(-0.04, 0.02, sunD.y) * (1.0 - uStorm);
 
     sky += uSunColor * (disc * (6.0 + 10.0 * limb) + halo * uSunIntensity * 0.09) * sunVis;
+
+    if (uStorm > 0.001) {
+        // Brooding layered overcast storm cloud deck with backlit silver-slate rifts and sheet lightning.
+        float up = max(dir.y, 0.0);
+        vec2 cuv = dir.xz / (up + 0.16);
+        vec2 driftA = vec2(uTime * 0.034, uTime * 0.015);
+        vec2 driftB = vec2(uTime * 0.058, -uTime * 0.022);
+        float cMacro = skyFbm(cuv * 0.72 + driftA);
+        float cDetail = skyFbm(cuv * 1.85 + driftB + cMacro * 0.55);
+        float density = clamp(cMacro * 0.62 + cDetail * 0.52 - 0.08, 0.0, 1.0);
+        float cloudBase = smoothstep(0.28, 0.84, density);
+        float rift = 1.0 - smoothstep(0.18, 0.68, cMacro * 0.75 + cDetail * 0.25);
+
+        vec3 darkBelly = vec3(0.016, 0.025, 0.040);
+        vec3 stormMid = vec3(0.048, 0.068, 0.094);
+        vec3 silverRift = vec3(0.175, 0.228, 0.285);
+        vec3 stormCol = mix(stormMid, darkBelly, cloudBase);
+        stormCol = mix(stormCol, silverRift, rift * smoothstep(0.02, 0.45, up) * 0.90);
+
+        // Dense slate-grey sea-spray horizon mist swallowing the distant ocean edge.
+        float horizonMist = exp(-up * 7.2);
+        vec3 mistCol = vec3(0.068, 0.092, 0.120);
+        stormCol = mix(stormCol, mistCol, horizonMist * 0.88);
+
+        // Internal cloud-base sheet lightning illuminating storm seams near strike azimuth.
+        float boltGlow = pow(max(dot(dir, normalize(uLightningDir)), 0.0), 4.2);
+        float broadGlow = 0.14 + 0.86 * boltGlow;
+        vec3 flashTint = vec3(0.46, 0.62, 0.92) * uLightningFlash * broadGlow * (0.48 + rift * 0.85);
+        stormCol += flashTint;
+
+        sky = mix(sky * 0.32, stormCol, uStorm);
+    }
+
+    if (uUnderwaterBlend > 0.001) {
+        float uwSun = mix(0.14, 1.0, smoothstep(-0.14, 0.24, sunD.y));
+        vec3 sunnyUwFog = vec3(0.022, 0.215, 0.295) * uwSun * (0.45 + 0.55 * uSunColor);
+        vec3 stormUwFog = vec3(0.009, 0.026, 0.036) + vec3(0.036, 0.068, 0.098) * uLightningFlash;
+        vec3 uwFog = mix(sunnyUwFog, stormUwFog, uStorm);
+        // Perceptual HDR-safe fade so bright sky radiance matches ACES2-tonemapped underwater color without a top strip.
+        float skyUw = 1.0 - pow(1.0 - clamp(uUnderwaterBlend, 0.0, 1.0), 4.0);
+        sky = mix(sky, uwFog, skyUw);
+    }
     gl_FragColor = vec4(sky, 1.0);
 }
 `;

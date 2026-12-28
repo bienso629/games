@@ -32,50 +32,113 @@
             height: 100%;
             touch-action: none;
         }
-        #toolbar {
+        #context-menu {
             position: fixed;
-            top: 16px;
-            right: 20px;
+            z-index: 15;
+            min-width: 210px;
+            padding: 8px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
             display: flex;
-            gap: 8px;
+            flex-direction: column;
+            gap: 4px;
         }
-        button {
+        #context-menu[hidden] { display: none; }
+        #context-menu .menu-label {
+            padding: 4px 8px 2px;
+            font-size: 9px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+        #context-menu button {
+            width: 100%;
+            text-align: left;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: transparent;
+            border: 1px solid transparent;
+            padding: 7px 10px;
+        }
+        #context-menu button span.hint {
+            font-size: 9px;
+            color: var(--muted);
+            margin-left: 12px;
+        }
+        #context-menu button:hover,
+        #context-menu button.active,
+        #context-menu button[aria-pressed="true"] {
+            background: rgba(127, 212, 203, 0.18);
+            border-color: var(--accent);
+        }
+        #context-menu hr {
+            margin: 5px 0;
+        }
+        #hud {
+            position: fixed;
+            bottom: 18px;
+            right: 22px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+            font-size: 10px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: rgba(236, 245, 245, 0.82);
+            text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+            line-height: 1.4;
+        }
+        #hud-hints {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 7px;
+        }
+        .hud-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 30px;
+            padding: 0 9px;
+            border-radius: 999px;
+            background: rgba(7, 16, 24, 0.44);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(8px);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.34);
+            color: #ecf5f5;
+        }
+        .hud-item svg {
+            display: block;
+            flex-shrink: 0;
+        }
+        .hud-sep {
+            width: 1px;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.22);
+        }
+        .hud-slash {
+            color: rgba(236, 245, 245, 0.42);
+            font-size: 11px;
+            line-height: 1;
+        }
+        .hud-act {
+            color: var(--accent);
+        }
+        #context-menu button {
             font: inherit;
             font-size: 11px;
             letter-spacing: 0.08em;
             text-transform: uppercase;
             color: var(--ink);
-            background: rgba(9, 20, 29, 0.65);
-            border: 1px solid var(--border);
             border-radius: 4px;
-            padding: 8px 12px;
             cursor: pointer;
-            backdrop-filter: blur(10px);
-        }
-        button:hover, button.active, button[aria-pressed="true"] {
-            background: rgba(127, 212, 203, 0.2);
-            border-color: var(--accent);
-        }
-        #preset-bar {
-            position: fixed;
-            bottom: 18px;
-            left: 24px;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        #hud {
-            position: fixed;
-            bottom: 20px;
-            right: 24px;
-            text-align: right;
-            font-size: 10px;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
-            color: rgba(236, 245, 245, 0.78);
-            text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
-            pointer-events: none;
-            line-height: 1.7;
         }
         #studio-panel {
             position: fixed;
@@ -152,15 +215,46 @@
             z-index: 30;
         }
         #error-overlay[hidden] { display: none; }
+        #underwater-tint {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0;
+            background: radial-gradient(circle at 50% 15%, rgba(44, 196, 214, 0.08), rgba(8, 72, 98, 0.24) 72%, rgba(4, 38, 58, 0.42));
+        }
+        #ride-prompt {
+            position: fixed;
+            bottom: 66px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: 1px solid rgba(127, 212, 203, 0.55);
+            background: rgba(9, 20, 29, 0.78);
+            color: var(--ink);
+            font-size: 11px;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            backdrop-filter: blur(10px);
+            pointer-events: none;
+        }
+        #ride-prompt[hidden] { display: none; }
     </style>
 </head>
 <body>
     <canvas id="viewport" aria-label="Clean-room FFT ocean and atmospheric sky viewport"></canvas>
+    <div id="underwater-tint" aria-hidden="true"></div>
 
-    <div id="toolbar">
-        <button id="btn-pause" type="button">Pause</button>
-        <button id="btn-mode" type="button">Free Cam</button>
-        <button id="btn-studio" type="button" aria-pressed="false">Studio</button>
+    <div id="context-menu" role="menu" aria-label="Game controls" hidden>
+        <div class="menu-label">Controls</div>
+        <button id="btn-dive" type="button" role="menuitem" aria-pressed="false"><span>Dive</span><span class="hint">V</span></button>
+        <button id="btn-pause" type="button" role="menuitem"><span>Pause</span><span class="hint"></span></button>
+        <button id="btn-mode" type="button" role="menuitem"><span>Free Cam</span><span class="hint">C</span></button>
+        <button id="btn-studio" type="button" role="menuitem" aria-pressed="false"><span>Studio</span><span class="hint">H</span></button>
+        <hr />
+        <div class="menu-label">Scenes</div>
+        <nav id="preset-bar" aria-label="Scene presets"></nav>
     </div>
 
     <aside id="studio-panel" hidden>
@@ -198,17 +292,73 @@
             <label for="ctrl-quality">FFT resolution</label>
             <select id="ctrl-quality">
                 <option value="128">128 &times; 128 (Fast)</option>
-                <option value="256" selected>256 &times; 256 (Balanced)</option>
-                <option value="512">512 &times; 512 (Sharp)</option>
+                <option value="256">256 &times; 256 (Balanced)</option>
+                <option value="512" selected>512 &times; 512 (Sharp)</option>
             </select>
         </div>
     </aside>
 
-    <nav id="preset-bar" aria-label="Scene presets"></nav>
+    <div id="ride-prompt" hidden></div>
 
     <div id="hud">
-        <span id="hud-backend">WebGL2</span> &middot; <span id="hud-fps">--</span> fps<br />
-        WASD walk &middot; Shift run &middot; Space jump &middot; C cam &middot; H studio
+        <div><span id="hud-backend">WebGL2</span> &middot; <span id="hud-fps">--</span> fps</div>
+        <div id="hud-hints" aria-label="Controls guide">
+            <span class="hud-item" aria-label="Right-click menu">
+                <svg width="14" height="19" viewBox="0 0 16 22" aria-hidden="true">
+                    <rect x="2" y="2" width="12" height="18" rx="6" fill="none" stroke="currentColor" stroke-width="1.5" />
+                    <path d="M8 2.6 H8.4 A5.1 5.1 0 0 1 13.4 7.7 V9.5 H8 Z" fill="#7fd4cb" />
+                    <line x1="8" y1="2.5" x2="8" y2="9.5" stroke="currentColor" stroke-width="1.2" />
+                    <line x1="2.5" y1="9.5" x2="13.5" y2="9.5" stroke="currentColor" stroke-width="1.2" />
+                </svg>
+                <span class="hud-sep"></span>
+                <svg class="hud-act" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M2.5 4h11M2.5 8h11M2.5 12h7.5" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" />
+                </svg>
+            </span>
+            <span class="hud-item" aria-label="WASD move">
+                <svg width="39" height="21" viewBox="0 0 39 22" aria-hidden="true">
+                    <rect x="14" y="1" width="11" height="9.2" rx="2" fill="rgba(255,255,255,0.09)" stroke="currentColor" stroke-width="1.15" />
+                    <text x="19.5" y="8" text-anchor="middle" font-size="6.9" font-weight="700" fill="currentColor" font-family="system-ui, sans-serif">W</text>
+                    <rect x="1.5" y="11.5" width="11" height="9.2" rx="2" fill="rgba(255,255,255,0.09)" stroke="currentColor" stroke-width="1.15" />
+                    <text x="7" y="18.5" text-anchor="middle" font-size="6.9" font-weight="700" fill="currentColor" font-family="system-ui, sans-serif">A</text>
+                    <rect x="14" y="11.5" width="11" height="9.2" rx="2" fill="rgba(255,255,255,0.09)" stroke="currentColor" stroke-width="1.15" />
+                    <text x="19.5" y="18.5" text-anchor="middle" font-size="6.9" font-weight="700" fill="currentColor" font-family="system-ui, sans-serif">S</text>
+                    <rect x="26.5" y="11.5" width="11" height="9.2" rx="2" fill="rgba(255,255,255,0.09)" stroke="currentColor" stroke-width="1.15" />
+                    <text x="32" y="18.5" text-anchor="middle" font-size="6.9" font-weight="700" fill="currentColor" font-family="system-ui, sans-serif">D</text>
+                </svg>
+                <span class="hud-sep"></span>
+                <svg class="hud-act" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M8 1.8v12.4M1.8 8h12.4M8 1.8L5.8 4M8 1.8l2.2 2.2M8 14.2L5.8 12M8 14.2l2.2-2.2M1.8 8L4 5.8M1.8 8L4 10.2M14.2 8L12 5.8M14.2 8L12 10.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <span class="hud-item" aria-label="Shift run or dive">
+                <svg width="21" height="18" viewBox="0 0 24 20" aria-hidden="true">
+                    <rect x="1.5" y="1.5" width="21" height="17" rx="3" fill="rgba(255,255,255,0.09)" stroke="currentColor" stroke-width="1.35" />
+                    <path d="M12 5.2L7.3 10.6h2.8v4.2h3.8v-4.2h2.8Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+                </svg>
+                <span class="hud-sep"></span>
+                <svg class="hud-act" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="10.8" cy="3.1" r="1.45" fill="currentColor" />
+                    <path d="M9.6 5.6L7.6 8.8l2.5 1.8-.9 3.6M7.6 8.8L4.9 10.5l-1.9 2.7M9.2 6.2l-3.1-.4-1.6 2M9.6 5.8l2.2 1.6 1.9-.6" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="hud-slash">/</span>
+                <svg class="hud-act" width="16" height="15" viewBox="0 0 18 16" aria-hidden="true">
+                    <path d="M1.8 4.2c1.4-1.4 2.8-1.4 4.2 0s2.8 1.4 4.2 0 2.8-1.4 4.2 0" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
+                    <path d="M8.1 6.6v6.9M5.3 10.9l2.8 2.8 2.8-2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <span class="hud-item" aria-label="E ride water bike">
+                <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+                    <rect x="1.5" y="1.5" width="17" height="17" rx="3" fill="rgba(255,255,255,0.09)" stroke="currentColor" stroke-width="1.35" />
+                    <text x="10" y="13.8" text-anchor="middle" font-size="10.4" font-weight="700" fill="currentColor" font-family="system-ui, sans-serif">E</text>
+                </svg>
+                <span class="hud-sep"></span>
+                <svg class="hud-act" width="22" height="15" viewBox="0 0 24 16" aria-hidden="true">
+                    <path d="M2.2 9.6h14.1l5-1.9c.5-.2.5-.9 0-1.1l-4.4-1.4-2-2.6h-2.2l1.2 2.4h-3.4L8.4 7H4.2L2.2 9.6Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+                    <path d="M1.8 12.9c1.6-1.1 3.2-1.1 4.8 0s3.2 1.1 4.8 0 3.2-1.1 4.8 0 3.2 1.1 4.8 0" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+                </svg>
+            </span>
+        </div>
     </div>
 
     <div id="loader"><div>Synthesizing ocean spectrum and atmosphere...</div></div>

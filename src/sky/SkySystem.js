@@ -117,7 +117,7 @@ export class SkySystem {
             color: new Color(1, 0.96, 0.9),
             intensity: 2.6,
             castShadows: true,
-            shadowResolution: 2048,
+            shadowResolution: 4096,
             shadowDistance: 170,
             shadowBias: 0.08,
             normalOffsetBias: 0.04
@@ -155,6 +155,11 @@ export class SkySystem {
 
         this.onUpdate = null;
         this.rebuild();
+    }
+
+    setUnderwaterBlend(blend) {
+        this._uwBlend = Math.max(0.0, Math.min(1.0, blend));
+        this.domeMaterial.setParameter('uUnderwaterBlend', this._uwBlend);
     }
 
     setParameters(patch) {
@@ -210,20 +215,56 @@ export class SkySystem {
         const toSrgb = (c) => Math.pow(Math.max(0, Math.min(1, c)), 1 / 2.2);
         this.sunLight.setPosition(sunVec.clone().mulScalar(100));
         this.sunLight.setRotation(sunRot);
-        this.sunLight.light.color = new Color(
+        this._baseSunColor = new Color(
             toSrgb(lightInfo.color[0]),
             toSrgb(lightInfo.color[1]),
             toSrgb(lightInfo.color[2])
         );
-        this.sunLight.light.intensity = lightInfo.intensity;
+        this._baseSunIntensity = lightInfo.intensity;
+        this.sunLight.light.color = this._baseSunColor;
+        this.sunLight.light.intensity = this._baseSunIntensity;
 
         this.domeMaterial.setParameter('uSkyViewLut', this.skyViewTexture);
         this.domeMaterial.setParameter('uSunDir', sunDir);
         this.domeMaterial.setParameter('uSunColor', lightInfo.color);
         this.domeMaterial.setParameter('uSunIntensity', sunRadiance);
+        if (this._uwBlend === undefined) this._uwBlend = 0.0;
+        this.domeMaterial.setParameter('uUnderwaterBlend', this._uwBlend);
+        this.domeMaterial.setParameter('uStorm', 0.0);
+        this.domeMaterial.setParameter('uTime', 0.0);
+        this.domeMaterial.setParameter('uLightningFlash', 0.0);
+        this.domeMaterial.setParameter('uLightningDir', [0.35, 0.42, -0.84]);
+        this._baseSunColor = new Color(1, 1, 1);
+        this._baseSunIntensity = 1.0;
 
         if (typeof this.onUpdate === 'function') {
             this.onUpdate(this);
+        }
+    }
+
+    setStorm(intensity, time = 0.0, lightningFlash = 0.0, lightningDir = null) {
+        const s = Math.max(0.0, Math.min(1.0, intensity));
+        const flash = Math.max(0.0, lightningFlash);
+        this.domeMaterial.setParameter('uStorm', s);
+        this.domeMaterial.setParameter('uTime', time);
+        this.domeMaterial.setParameter('uLightningFlash', flash);
+        if (lightningDir) this.domeMaterial.setParameter('uLightningDir', lightningDir);
+
+        // Dim directional sunlight into brooding steel overcast between lightning strikes;
+        // spike cool electric blue-white during bolts to illuminate wave crests, rocks & rider.
+        const b = this._baseSunColor;
+        const baseI = this._baseSunIntensity;
+        if (b) {
+            const overcastR = b.r * (1 - s) + 0.56 * s;
+            const overcastG = b.g * (1 - s) + 0.64 * s;
+            const overcastB = b.b * (1 - s) + 0.74 * s;
+            const fMix = Math.min(1.0, flash * 1.15);
+            this.sunLight.light.color = new Color(
+                overcastR + (0.80 - overcastR) * fMix,
+                overcastG + (0.90 - overcastG) * fMix,
+                overcastB + (1.00 - overcastB) * fMix
+            );
+            this.sunLight.light.intensity = baseI * (1.0 - s * 0.72) + flash * 3.4;
         }
     }
 

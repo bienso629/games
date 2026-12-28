@@ -23,6 +23,9 @@ test('only approved CC0 Poly Haven models and textures exist in public/assets', 
         'coast_rocks_01.glb',
         'coast_rocks_03.glb',
         'coast_rocks_05.glb',
+        'ezgif.com-gif-maker-3.gif', // User-supplied jetski reference animation
+        'jetski.glb', // User-requested jetski model built from ezgif.com-gif-maker-3.gif
+        'kwhzavib.jpg', // User-supplied Water Bike reference image
         'rock_09.glb',
         'sand_rocks_small_01.glb',
         'yenai.glb' // User-supplied main character asset
