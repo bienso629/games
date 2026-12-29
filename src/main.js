@@ -3,6 +3,8 @@ import {
     CameraFrame,
     Entity,
     FILLMODE_FILL_WINDOW,
+    FOG_EXP,
+    FOG_NONE,
     RESOLUTION_AUTO,
     TONEMAP_ACES2,
     Color,
@@ -12,9 +14,11 @@ import { OceanSystem } from './ocean/OceanSystem.js';
 import { SkySystem } from './sky/SkySystem.js';
 import { createCoastalTerrain, sampleCoastHeight } from './scene/terrain.js';
 import { createIslandVegetation } from './scene/vegetation.js';
+import { computeUnderwaterFogColor, computeUnderwaterFogDensity, createUnderwaterReef } from './scene/underwaterReef.js';
 import { createPlayerCharacter } from './scene/character.js';
 import { JETSKI_ANCHORS, createJetski } from './scene/jetski.js';
 import { createStormSystem } from './scene/storm.js';
+import { createKraken } from './scene/kraken.js';
 import { loadCoastRocks } from './scene/coastRocks.js';
 import { CameraController } from './scene/cameraController.js';
 import { PRESETS, mountControls } from './scene/controls.js';
@@ -91,6 +95,8 @@ async function bootstrap() {
         const vegetation = createIslandVegetation(app);
         vegetation.syncSky(sky);
         terrain.setPalmShadows(vegetation.palms);
+        const underwaterReef = createUnderwaterReef(app, cameraEntity);
+        underwaterReef.syncSky(sky);
         const [coastRocks, player, jetski] = await Promise.all([
             loadCoastRocks(app),
             createPlayerCharacter(app, {
@@ -107,13 +113,19 @@ async function bootstrap() {
             createJetski(app, ocean, { x: -114.0, z: 29.0, yaw: Math.PI })
         ]);
         jetski.setObstacles(coastRocks.rockColliders);
-        player.setObstacles(coastRocks.rockColliders);
+        player.setObstacles([...coastRocks.rockColliders, ...vegetation.palmColliders]);
         const storm = createStormSystem(app, cameraEntity, {
             ocean,
             getGroundHeight: sampleCoastHeight,
             player,
             jetski,
             rockColliders: coastRocks.rockColliders
+        });
+        const kraken = createKraken(app, { x: -148.0, z: -210.0 });
+        player.setDynamicObstacles((px, pz) => {
+            const corals = underwaterReef.getCoralObstaclesNear(px, pz);
+            const kHits = kraken.getObstaclesNear(px, pz);
+            return kHits.length > 0 ? corals.concat(kHits) : corals;
         });
         storm.setIntensity(startPreset.storm ?? 0.0);
         player.syncSky(sky);
@@ -123,6 +135,7 @@ async function bootstrap() {
             ocean.setSky(s);
             terrain.syncSky(s);
             vegetation.syncSky(s);
+            underwaterReef.syncSky(s);
             player.syncSky(s);
             jetski.syncSky(s);
         };
@@ -142,7 +155,8 @@ async function bootstrap() {
         const underwaterTint = document.getElementById('underwater-tint');
         const skyboxLayer = app.scene.layers.getLayerByName('Skybox');
         const aboveClearColor = new Color(0.03, 0.06, 0.11);
-        const uwClearColor = new Color(0.022, 0.215, 0.295);
+        const uwClearColor = new Color(0.011, 0.168, 0.312);
+        const uwFogLinear = new Color(0.011, 0.168, 0.312);
         const blendedClearColor = new Color(0.03, 0.06, 0.11);
         let uwBlend = 0.0;
 
@@ -203,9 +217,9 @@ async function bootstrap() {
             }
             controller.setFollowTarget(player);
             player.setEnabled(true);
-            // If player clicks Dive while still on shore/shallow sand, jump right to the clear offshore dive spot.
+            // If player clicks Dive while still on shore/shallow sand, jump far offshore into the deep coral reef.
             if (!player.setDiving(true)) {
-                player.teleport(-114.0, -65.0, Math.PI);
+                player.teleport(-114.0, -158.0, Math.PI);
                 player.setDiving(true);
             }
             controller.followYaw = (player.state.yaw * 180.0) / Math.PI + 180.0;
@@ -237,12 +251,14 @@ async function bootstrap() {
         let simPaused = false;
         let frames = 0;
         let fpsTimer = 0;
+        let swimAnimClock = 0;
 
         app.on('update', (dt) => {
             const clampedDt = Math.min(dt, 0.05);
             const simDt = simPaused ? 0 : clampedDt;
+            swimAnimClock += simDt;
             ocean.update(simDt, cameraEntity);
-            player.update(clampedDt, controller.followYaw);
+            player.update(clampedDt, controller.followYaw, controller.followPitch);
             jetski.setAudioMuted(simPaused);
             jetski.update(clampedDt, cameraEntity);
             if (player.isRiding && controller.mode === 'follow' && Math.abs(jetski.state.speed) > 0.6) {
@@ -258,10 +274,10 @@ async function bootstrap() {
                     ridePrompt.textContent = 'Riding Water Bike · WASD drive/reverse · Shift boost · E/F dismount';
                 } else if (controller.mode === 'follow' && player.state.isDiving) {
                     ridePrompt.hidden = false;
-                    ridePrompt.textContent = 'Diving · Hold Shift deeper · Release Shift surface · WASD swim';
+                    ridePrompt.textContent = 'Diving · Left-drag tilt view to dive/rise · WASD / Arrows swim · Shift surface';
                 } else if (controller.mode === 'follow' && player.state.isSwimming) {
                     ridePrompt.hidden = false;
-                    ridePrompt.textContent = 'Swimming · Hold Shift to dive · Release to surface';
+                    ridePrompt.textContent = 'Swimming · Press Shift to dive · WASD / Arrows swim';
                 } else if (controller.mode === 'follow' && jetski.distanceTo(player.state.x, player.state.z) <= 4.4) {
                     ridePrompt.hidden = false;
                     ridePrompt.textContent = 'Press E / F to ride Water Bike';
@@ -301,22 +317,38 @@ async function bootstrap() {
             sky.setStorm(stormFrame.intensity, stormFrame.time, stormFrame.flash, stormFrame.strikeDir);
             ocean.setStorm(stormFrame.intensity, stormFrame.flash, stormFrame.strikeDir);
             terrain.setStorm(stormFrame.intensity, stormFrame.flash, stormFrame.time);
+            kraken.update(stormFrame.intensity, stormFrame.time, stormFrame.flash, stormFrame.strikeDir, sky.sunDirectionArray, uwBlend, cameraEntity);
 
-            sky.setUnderwaterBlend(uwBlend);
-            ocean.setUnderwaterBlend(uwBlend);
-            terrain.setUnderwaterBlend(uwBlend);
+            const camDepth = Math.max(0.0, -camP.y);
+            const bedDepthHere = Math.max(0.0, -sampleCoastHeight(camP.x, camP.z));
+            // Drive underwater darkness primarily by actual diver depth (only gentle hint from deep trench below),
+            // so shallow dives stay bright & sunny and only truly deep dives fade toward dark abyssal indigo.
+            const uwDepth = camDepth + Math.max(0.0, bedDepthHere - 10.0) * 0.14;
+            const uwDeepT = Math.max(0.0, Math.min(1.0, (uwDepth - 8.0) / 24.0));
+
+            sky.setUnderwaterBlend(uwBlend, uwDepth);
+            ocean.setUnderwaterBlend(uwBlend, uwDepth);
+            terrain.setUnderwaterBlend(uwBlend, uwDepth);
+            underwaterReef.update(simDt, stormFrame.time, uwBlend, stormFrame.intensity, stormFrame.flash, player, uwDepth);
             if (underwaterTint) {
                 underwaterTint.style.opacity = uwBlend.toFixed(3);
-                if (stormFrame.intensity > 0.01) {
-                    const si = stormFrame.intensity;
-                    const fl = Math.min(1.0, stormFrame.flash);
-                    const c1r = Math.round(44 * (1 - si) + (12 + fl * 42) * si);
-                    const c1g = Math.round(196 * (1 - si) + (24 + fl * 62) * si);
-                    const c1b = Math.round(214 * (1 - si) + (34 + fl * 86) * si);
-                    const c2r = Math.round(8 * (1 - si) + (4 + fl * 16) * si);
-                    const c2g = Math.round(72 * (1 - si) + (14 + fl * 26) * si);
-                    const c2b = Math.round(98 * (1 - si) + (22 + fl * 38) * si);
-                    underwaterTint.style.background = `radial-gradient(circle at 50% 15%, rgba(${c1r}, ${c1g}, ${c1b}, ${(0.08 + 0.22 * si).toFixed(2)}), rgba(${c2r}, ${c2g}, ${c2b}, ${(0.24 + 0.26 * si).toFixed(2)}) 72%, rgba(${Math.round(4 * (1 - si) + 2 * si)}, ${Math.round(38 * (1 - si) + 8 * si)}, ${Math.round(58 * (1 - si) + 14 * si)}, ${(0.42 + 0.28 * si).toFixed(2)}))`;
+                const si = stormFrame.intensity;
+                const fl = Math.min(1.0, stormFrame.flash);
+                const depthOrStorm = Math.max(uwDeepT, si);
+                if (depthOrStorm > 0.01) {
+                    const c1r = Math.round(36 * (1 - si) + (12 + fl * 42) * si);
+                    const c1g = Math.round((196 - 18 * uwDeepT) * (1 - si) + (24 + fl * 62) * si);
+                    const c1b = Math.round((232 - 8 * uwDeepT) * (1 - si) + (34 + fl * 86) * si);
+                    const c2r = Math.round((10 - 4 * uwDeepT) * (1 - si) + (4 + fl * 16) * si);
+                    const c2g = Math.round((108 - 46 * uwDeepT) * (1 - si) + (14 + fl * 26) * si);
+                    const c2b = Math.round((152 - 34 * uwDeepT) * (1 - si) + (22 + fl * 38) * si);
+                    const c3r = Math.round((4 - 2 * uwDeepT) * (1 - si) + 2 * si);
+                    const c3g = Math.round((58 - 32 * uwDeepT) * (1 - si) + 8 * si);
+                    const c3b = Math.round((104 - 38 * uwDeepT) * (1 - si) + 14 * si);
+                    const a1 = (0.04 + 0.04 * uwDeepT + 0.22 * si).toFixed(2);
+                    const a2 = (0.08 + 0.14 * uwDeepT + 0.26 * si).toFixed(2);
+                    const a3 = (0.14 + 0.28 * uwDeepT + 0.28 * si).toFixed(2);
+                    underwaterTint.style.background = `radial-gradient(circle at 50% 15%, rgba(${c1r}, ${c1g}, ${c1b}, ${a1}), rgba(${c2r}, ${c2g}, ${c2b}, ${a2}) 72%, rgba(${c3r}, ${c3g}, ${c3b}, ${a3}))`;
                 } else {
                     underwaterTint.style.background = '';
                 }
@@ -338,30 +370,27 @@ async function bootstrap() {
 
             if (uwBlend > 0.001) {
                 const sunY = sky.sunDirectionArray[1];
-                const tSun = Math.max(0.0, Math.min(1.0, (sunY + 0.14) / 0.38));
-                const uwSun = 0.14 + 0.86 * (tSun * tSun * (3.0 - 2.0 * tSun));
-                const sc = sky.sunColorArray;
-                const sI = stormFrame.intensity;
-                const fl = stormFrame.flash;
-                const sunR = 0.022 * uwSun * (0.45 + 0.55 * sc[0]);
-                const sunG = 0.215 * uwSun * (0.45 + 0.55 * sc[1]);
-                const sunB = 0.295 * uwSun * (0.45 + 0.55 * sc[2]);
-                const stR = 0.009 + 0.036 * fl;
-                const stG = 0.026 + 0.068 * fl;
-                const stB = 0.036 + 0.098 * fl;
-                uwClearColor.set(
-                    sunR * (1 - sI) + stR * sI,
-                    sunG * (1 - sI) + stG * sI,
-                    sunB * (1 - sI) + stB * sI
-                );
+                const [fR, fG, fB] = computeUnderwaterFogColor(uwDepth, stormFrame.intensity, stormFrame.flash, sunY, sky.sunColorArray);
+                uwClearColor.set(fR, fG, fB);
                 blendedClearColor.set(
                     aboveClearColor.r + (uwClearColor.r - aboveClearColor.r) * uwBlend,
                     aboveClearColor.g + (uwClearColor.g - aboveClearColor.g) * uwBlend,
                     aboveClearColor.b + (uwClearColor.b - aboveClearColor.b) * uwBlend
                 );
                 cameraEntity.camera.clearColor = blendedClearColor;
+                // Exponential underwater visibility fog matching TERRAIN_FS (exp(-dist * density));
+                // PlayCanvas linearizes scene.fog.color internally, so encode linear fog RGB to sRGB first.
+                app.scene.fog.type = FOG_EXP;
+                uwFogLinear.set(fR, fG, fB);
+                app.scene.fog.color.gamma(uwFogLinear);
+                app.scene.fog.density = computeUnderwaterFogDensity(uwDepth, stormFrame.intensity) * uwBlend;
+                // Hard-cull distant shoal rocks beyond ~125m underwater so no dark silhouette pierces fog/god-rays.
+                const shoalDist = Math.hypot(camP.x - 340.0, camP.z + 78.0);
+                coastRocks.enabled = !(uwBlend > 0.65 && shoalDist > 125.0);
             } else {
                 cameraEntity.camera.clearColor = aboveClearColor;
+                app.scene.fog.type = FOG_NONE;
+                coastRocks.enabled = true;
             }
             vegetation.update(simDt);
 
@@ -377,7 +406,13 @@ async function bootstrap() {
         app.on('prerender', () => {
             if (player.isRiding && jetski.steeringNode) {
                 player.syncSteeringHands(jetski.steeringNode, jetski.state.steer * 14.0);
+            } else {
+                player.applySwimCoreMotion(swimAnimClock);
             }
+        });
+
+        app.on('postrender', () => {
+            player.restoreSwimCoreMotion();
         });
 
         app.start();
@@ -393,7 +428,9 @@ async function bootstrap() {
             ocean,
             sky,
             storm,
+            kraken,
             vegetation,
+            underwaterReef,
             player,
             jetski,
             controller,

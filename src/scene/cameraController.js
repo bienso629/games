@@ -55,8 +55,11 @@ export class CameraController {
             this._lastX = e.clientX;
             this._lastY = e.clientY;
             if (this.mode === 'follow') {
+                const diving = Boolean(this.followTarget?.state?.isDiving);
+                const minPitch = diving ? -58 : -18;
+                const maxPitch = diving ? 68 : 62;
                 this.followYaw -= dx * 0.25;
-                this.followPitch = Math.max(-18, Math.min(62, this.followPitch + dy * 0.2));
+                this.followPitch = Math.max(minPitch, Math.min(maxPitch, this.followPitch + dy * 0.2));
             } else {
                 this.yaw -= dx * 0.18;
                 this.pitch = Math.max(-85, Math.min(85, this.pitch - dy * 0.16));
@@ -143,11 +146,16 @@ export class CameraController {
             if (this._diveCamBlend < 0.002 && targetDiveBlend === 0.0) this._diveCamBlend = 0.0;
             if (this._diveCamBlend > 0.998 && targetDiveBlend === 1.0) this._diveCamBlend = 1.0;
 
-            // Smoothly pull closer and level pitch when diving so camera enters cleanly underwater
-            // instead of lingering half-in / half-out of waves at y = 0.
+            // Smoothly pull closer when diving while preserving the player's actual left-mouse pitch angle
+            // so looking down dives deeper and looking up swims toward the sunlit surface.
             const effDist = this.followDistance + (Math.min(this.followDistance, 4.6) - this.followDistance) * this._diveCamBlend;
-            const divePitchTarget = Math.min(this.followPitch, 2.0);
-            const effPitch = this.followPitch + (divePitchTarget - this.followPitch) * this._diveCamBlend;
+            if (!st?.isDiving) {
+                const clamped = Math.max(-18, Math.min(62, this.followPitch));
+                if (clamped !== this.followPitch) {
+                    this.followPitch += (clamped - this.followPitch) * (1.0 - Math.exp(-6.0 * dt));
+                }
+            }
+            const effPitch = this.followPitch;
 
             const yawRad = (this.followYaw * Math.PI) / 180.0;
             const pitchRad = (effPitch * Math.PI) / 180.0;

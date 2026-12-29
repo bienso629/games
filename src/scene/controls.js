@@ -54,7 +54,7 @@ export const PRESETS = [
             shallowColor: [0.018, 0.056, 0.074]
         },
         sky: { sunElevationDeg: 14.0, sunAzimuthDeg: 132, haze: 2.35 },
-        view: { pos: [-38, 18.0, -142], target: [-96, 3.5, 42], drift: [5.5, 0.35, 2.0] }
+        view: { pos: [-98, 15.5, -118], target: [-148, 13.5, -210], drift: [5.5, 0.35, 2.0] }
     }
 ];
 

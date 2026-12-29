@@ -211,7 +211,7 @@ function getSolidRockFloorY(x, z, charBodyY, radius, obstacles) {
     let floorY = -Infinity;
     for (let i = 0; i < obstacles.length; i++) {
         const ob = obstacles[i];
-        if (ob.maxY === undefined) continue;
+        if (ob.maxY === undefined || ob.noTopStand) continue;
         const r = ob.r * 0.90 + radius * 0.25;
         const dx = x - ob.x;
         const dz = z - ob.z;
@@ -242,6 +242,7 @@ export function stepCharacterPhysics(
     state.diveDepth = state.diveDepth ?? 0;
     state.diveTargetDepth = state.diveTargetDepth ?? 0;
     state.divePitchDeg = state.divePitchDeg ?? 0;
+    state.swimVy = state.swimVy ?? 0;
 
     const mag = Math.hypot(input.right, input.forward);
     const nx = mag > 1e-4 ? input.right / Math.max(mag, 1.0) : 0;
@@ -265,7 +266,7 @@ export function stepCharacterPhysics(
             state.moveHoldTime = 0;
         }
         // Automatically surface back to swimming/walking if swimmer dives onto a shallow sandbar.
-        if (state.isDiving && curDepth < 1.30) {
+        if (state.isDiving && curDepth < 0.90) {
             state.isDiving = false;
             state.shiftDiving = false;
             state.diveTargetDepth = 0;
@@ -314,15 +315,35 @@ export function stepCharacterPhysics(
             ? (state.isRunning ? 6.6 : 4.2)
             : (state.isRunning ? 11.5 : 5.6);
 
-    // Derive world movement vector from camera horizontal yaw (degrees).
+    // Derive world 3D movement vector from camera yaw & (when diving) left-mouse camera pitch angle.
+    // Positive cameraPitchDeg = elevated orbit camera looking DOWN -> vertical component is -sin(pitch).
     const yawRad = (input.cameraYawDeg * Math.PI) / 180.0;
     const fwdX = -Math.sin(yawRad);
     const fwdZ = -Math.cos(yawRad);
     const rightX = Math.cos(yawRad);
     const rightZ = -Math.sin(yawRad);
 
-    const targetVx = canMove ? (fwdX * nz + rightX * nx) * moveSpeed : 0.0;
-    const targetVz = canMove ? (fwdZ * nz + rightZ * nx) * moveSpeed : 0.0;
+    let targetVx = 0.0;
+    let targetVz = 0.0;
+    let targetVy = 0.0;
+    if (canMove) {
+        if (state.isDiving && typeof input.cameraPitchDeg === 'number') {
+            const pitchRad = (Math.max(-65.0, Math.min(72.0, input.cameraPitchDeg)) * Math.PI) / 180.0;
+            const cosP = Math.cos(pitchRad);
+            const sinP = Math.sin(pitchRad);
+            const mx = (fwdX * cosP) * input.forward + rightX * input.right;
+            const mz = (fwdZ * cosP) * input.forward + rightZ * input.right;
+            const my = (-sinP) * input.forward;
+            const len3 = Math.hypot(mx, my, mz);
+            const scale = len3 > 1e-4 ? (moveSpeed / Math.max(len3, 1.0)) : 0.0;
+            targetVx = mx * scale;
+            targetVz = mz * scale;
+            targetVy = my * scale;
+        } else {
+            targetVx = (fwdX * nz + rightX * nx) * moveSpeed;
+            targetVz = (fwdZ * nz + rightZ * nx) * moveSpeed;
+        }
+    }
 
     const accel = state.isSwimming
         ? (mag > 1e-4 ? 6.0 : 4.2)
@@ -330,6 +351,8 @@ export function stepCharacterPhysics(
     const blend = 1.0 - Math.exp(-accel * dt);
     state.vx += (targetVx - state.vx) * blend;
     state.vz += (targetVz - state.vz) * blend;
+    state.swimVy += ((state.isDiving ? targetVy : 0.0) - state.swimVy) * (1.0 - Math.exp(-5.8 * dt));
+    if (!state.isDiving && Math.abs(state.swimVy) < 0.01) state.swimVy = 0.0;
 
     const nextX = state.x + state.vx * dt;
     const nextZ = state.z + state.vz * dt;
@@ -367,36 +390,69 @@ export function stepCharacterPhysics(
         state.swimBlend += (targetBlend - state.swimBlend) * (1.0 - Math.exp(-4.0 * dt));
         // Measured heights from yenai.glb: SwimIdle chest=1.40m head=1.66m; Swim chest=0.97m head=1.07m.
         const surfaceOff = -1.46 + state.swimBlend * 0.52;
-        const maxDive = Math.max(0.75, depthNow + surfaceOff - 0.15);
-        if (input.dive && depthNow > 1.30) {
-            state.isDiving = true;
-            state.shiftDiving = true;
-            const baseDepth = Math.max(state.diveTargetDepth, state.diveDepth);
-            state.diveTargetDepth = Math.min(maxDive, baseDepth + 2.2 * dt);
-        } else if (state.shiftDiving && !input.dive) {
-            // Releasing Shift releases dive hold and smoothly buoys character back up to the ocean surface.
-            state.shiftDiving = false;
-            state.diveTargetDepth = 0;
+        // Allow diving deep enough to reach seabed level using swimming offset even from a standstill.
+        const maxDive = Math.max(0.85, depthNow - 0.94 + 0.15);
+        if (input.toggleDive) {
+            if ((!state.isDiving || state.diveTargetDepth <= 0.05) && depthNow > 1.05) {
+                state.isDiving = true;
+                state.shiftDiving = false;
+                state.diveTargetDepth = Math.min(maxDive, Math.max(1.85, state.diveDepth));
+            } else if (state.isDiving) {
+                state.shiftDiving = false;
+                state.diveTargetDepth = 0;
+            }
         }
 
         if (state.isDiving) {
-            if (input.descend) state.diveTargetDepth += 1.9 * dt;
-            if (input.ascend) state.diveTargetDepth = Math.max(0, state.diveTargetDepth - 1.9 * dt);
-            if (state.diveTargetDepth > 0) {
+            const gazeSteering = typeof input.cameraPitchDeg === 'number' && Math.abs(input.forward) > 1e-4;
+            if (input.descend) {
+                const base = state.diveTargetDepth > 0.05 ? state.diveTargetDepth : state.diveDepth;
+                state.diveTargetDepth = base + 4.2 * dt;
+            }
+            if (input.ascend) {
+                state.diveTargetDepth = Math.max(0, state.diveTargetDepth - 4.2 * dt);
+            }
+            if (gazeSteering && !input.descend && !input.ascend) {
+                // Left-mouse gaze steers vertical/diagonal depth smoothly along the camera look vector.
+                const nextDepth = state.diveDepth - state.swimVy * dt;
+                if (nextDepth <= 0.03 && targetVy > 0.35) {
+                    state.diveDepth = 0;
+                    state.diveTargetDepth = 0;
+                    state.swimVy = 0;
+                    state.isDiving = false;
+                } else {
+                    state.diveDepth = Math.max(0.0, Math.min(maxDive, nextDepth));
+                    state.diveTargetDepth = state.diveDepth;
+                }
+            } else if (state.diveTargetDepth > 0) {
                 state.diveTargetDepth = Math.max(0.0, Math.min(maxDive, state.diveTargetDepth));
-                state.diveDepth += (state.diveTargetDepth - state.diveDepth) * (1.0 - Math.exp(-3.4 * dt));
+                if (!gazeSteering && Math.abs(state.swimVy) > 0.05) {
+                    state.diveDepth = Math.max(0.0, Math.min(maxDive, state.diveDepth - state.swimVy * dt));
+                    state.diveTargetDepth = state.diveDepth;
+                } else {
+                    state.diveDepth += (state.diveTargetDepth - state.diveDepth) * (1.0 - Math.exp(-5.2 * dt));
+                }
             } else {
-                // Buoyant rise to surface after releasing Shift (or ascending all the way up).
-                state.diveDepth += (0.0 - state.diveDepth) * (1.0 - Math.exp(-2.2 * dt));
+                // Buoyant rise to surface after toggling Shift off (or ascending all the way up).
+                state.diveDepth += (0.0 - state.diveDepth) * (1.0 - Math.exp(-2.8 * dt));
                 if (state.diveDepth < 0.04) {
                     state.diveDepth = 0;
                     state.isDiving = false;
                 }
             }
-            const targetPitch = Math.max(-18.0, Math.min(22.0, (state.diveTargetDepth - state.diveDepth) * 14.0));
-            state.divePitchDeg += (targetPitch - state.divePitchDeg) * (1.0 - Math.exp(-4.5 * dt));
+            // Positive pitch tilts swimmer nose DOWN (+Z downward); negative pitch tilts nose UP.
+            let targetPitch = 0.0;
+            if (state.isDiving) {
+                if (Math.abs(state.swimVy) > 0.14) {
+                    targetPitch = Math.max(-34.0, Math.min(34.0, -state.swimVy * 9.5));
+                } else {
+                    targetPitch = Math.max(-28.0, Math.min(30.0, (state.diveTargetDepth - state.diveDepth) * 16.0));
+                }
+            }
+            state.divePitchDeg += (targetPitch - state.divePitchDeg) * (1.0 - Math.exp(-5.0 * dt));
         } else {
             state.diveTargetDepth = 0;
+            state.swimVy = 0;
             state.diveDepth += (0.0 - state.diveDepth) * (1.0 - Math.exp(-3.5 * dt));
             if (state.diveDepth < 0.01) state.diveDepth = 0;
             state.divePitchDeg += (0.0 - state.divePitchDeg) * (1.0 - Math.exp(-4.5 * dt));
@@ -405,7 +461,7 @@ export function stepCharacterPhysics(
         const rockTopY = obstacles
             ? getSolidRockFloorY(state.x, state.z, state.y + 0.55, 0.62, obstacles)
             : -Infinity;
-        const minSwimY = Math.max(groundY + (state.isDiving ? 0.08 : 0.0), Number.isFinite(rockTopY) ? rockTopY - 0.52 : -Infinity);
+        const minSwimY = Math.max(groundY, Number.isFinite(rockTopY) ? rockTopY - 0.52 : -Infinity);
         const targetY = Math.max(minSwimY, waterY + surfaceOff - state.diveDepth);
         state.y += (targetY - state.y) * (1.0 - Math.exp(-7.5 * dt));
         state.jumpHeight = 0;
@@ -657,6 +713,71 @@ export async function createPlayerCharacter(app, options = {}) {
         b.hand.setRotation(targetHandRot);
     }
 
+    const coreBoneNames = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Chest', 'Neck'];
+    const coreBones = coreBoneNames.map((name) => ({
+        name,
+        node: modelEntity.findByName(name),
+        savedRot: new Quat()
+    })).filter((b) => Boolean(b.node));
+    const _qFlex = new Quat(), _qLat = new Quat(), _qTwist = new Quat(), _qCoreCur = new Quat();
+    const _axisRight = new Vec3(), _axisUp = new Vec3(), _axisFwd = new Vec3();
+    let coreWaveApplied = false;
+
+    function applyCoreBellyWave(timeSec) {
+        if (riding || !state.isSwimming || state.swimBlend < 0.02 || coreBones.length === 0) return;
+        const moveFac = 0.45 + 0.55 * Math.min(1.0, state.speed / 3.8);
+        const amp = state.swimBlend * moveFac;
+        const p = timeSec * 5.236; // matches 1.2s Swim freestyle loop cleanly
+        const diveNorm = Math.max(-1.0, Math.min(1.0, state.divePitchDeg / 28.0));
+
+        // Save exact anim-evaluated local rotations so postrender restores cleanly with zero drift.
+        for (let i = 0; i < coreBones.length; i++) {
+            coreBones[i].savedRot.copy(coreBones[i].node.getLocalRotation());
+        }
+        coreWaveApplied = true;
+
+        _axisRight.copy(root.right);
+        _axisUp.copy(root.up);
+        _axisFwd.copy(root.forward);
+
+        // Zero-sum freestyle core/belly suppleness: the abdomen subtly arches, sways laterally,
+        // and twists while Hips/Spine2/Chest cancel net pitch & yaw so the head and chest glide
+        // dead-steady on a straight line (zero bobbing/nodding up and down).
+        const s1 = Math.sin(p);
+        const s2 = Math.sin(2.0 * p);
+        const cfg = {
+            Hips:   { fx:  0.0 * s2, lat:  1.8 * s1, tw:  2.0 * s1, curve:  0.0 },
+            Spine:  { fx:  2.2 * s2, lat:  2.6 * s1, tw:  3.2 * s1, curve:  5.5 },
+            Spine1: { fx:  1.0 * s2, lat: -1.2 * s1, tw:  1.4 * s1, curve:  5.0 },
+            Spine2: { fx: -1.8 * s2, lat: -2.0 * s1, tw: -3.0 * s1, curve:  2.5 },
+            Chest:  { fx: -1.4 * s2, lat: -1.2 * s1, tw: -3.6 * s1, curve:  1.0 },
+            Neck:   { fx:  0.0,      lat:  0.0,      tw:  0.0,      curve: -6.5 }
+        };
+
+        for (let i = 0; i < coreBones.length; i++) {
+            const b = coreBones[i];
+            const c = cfg[b.name];
+            if (!c) continue;
+            // Positive diveNorm (diving down) arches belly/spine subtly downward; negative (rising) arches upward.
+            const flexDeg = c.fx * amp + c.curve * diveNorm * state.swimBlend;
+            const latDeg = c.lat * amp;
+            const twDeg = c.tw * amp;
+            _qFlex.setFromAxisAngle(_axisRight, flexDeg);
+            _qLat.setFromAxisAngle(_axisUp, latDeg);
+            _qTwist.setFromAxisAngle(_axisFwd, twDeg);
+            _qCoreCur.copy(b.node.getRotation());
+            b.node.setRotation(_qFlex.mul(_qLat).mul(_qTwist).mul(_qCoreCur));
+        }
+    }
+
+    function restoreCoreBellyWave() {
+        if (!coreWaveApplied) return;
+        for (let i = 0; i < coreBones.length; i++) {
+            coreBones[i].node.setLocalRotation(coreBones[i].savedRot);
+        }
+        coreWaveApplied = false;
+    }
+
     const sourceMeshInstances = modelEntity.findComponents('render').flatMap((r) => r.meshInstances);
     const projectedShadow = sourceMeshInstances[0]?.skinInstance
         ? createProjectedShadow(app, sourceMeshInstances[0])
@@ -688,32 +809,61 @@ export async function createPlayerCharacter(app, options = {}) {
         shiftDiving: false,
         diveDepth: 0,
         diveTargetDepth: 0,
-        divePitchDeg: 0
+        divePitchDeg: 0,
+        swimVy: 0
     };
 
     const keys = new Set();
     let jumpQueued = false;
+    let diveToggleQueued = false;
     let enabled = true;
     let riding = false;
 
     const onKeyDown = (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
         keys.add(e.code);
-        if (enabled && e.code === 'Space') {
+        if (enabled && !riding && e.code.startsWith('Arrow')) {
+            e.preventDefault();
+        }
+        if (enabled && !riding && !e.repeat && e.code === 'Space') {
             jumpQueued = true;
+        }
+        if (enabled && !riding && !e.repeat && state.isSwimming && (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.key === 'Shift')) {
+            diveToggleQueued = true;
         }
     };
     const onKeyUp = (e) => {
         keys.delete(e.code);
     };
+    const onWindowBlur = () => {
+        keys.clear();
+        jumpQueued = false;
+        diveToggleQueued = false;
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onWindowBlur);
+
+    let lastDiveDrop = 0.0;
 
     function applyVisualTransform() {
-        // Keep the rigid character mesh firmly planted on the sand with zero idle/walk bobbing or rocking.
-        // Vertical offset only changes when jumping (state.jumpHeight > 0).
-        root.setPosition(state.x, state.y, state.z);
-        root.setEulerAngles(state.divePitchDeg, (state.yaw * 180.0) / Math.PI, 0);
+        // When diving, lower the horizontal Swim pose smoothly so chest skims ~0.50m above the sand
+        // (hands reach ~0.18-0.28m off seabed for pickup) while feet/shins stay cleanly above sand even when pitched.
+        let diveFloorDrop = 0.0;
+        let effPitchDeg = state.divePitchDeg;
+        if (state.isDiving && state.swimBlend > 0.05) {
+            const groundY = sampleCoastMeshHeight(state.x, state.z);
+            // Level out swimmer pitch gracefully right above the sand so legs never dip underground.
+            const levelScale = Math.max(0.0, Math.min(1.0, (state.y - groundY - 0.05) / 0.85));
+            effPitchDeg = state.divePitchDeg * levelScale;
+            const pitchMargin = Math.abs(Math.sin((effPitchDeg * Math.PI) / 180.0)) * 0.42;
+            const desiredDrop = Math.min(0.46, Math.max(0.0, state.diveDepth - 0.35) * 0.40);
+            const maxSafeDrop = Math.max(0.0, (state.y + 0.97) - (groundY + 0.50 + pitchMargin));
+            diveFloorDrop = Math.min(desiredDrop, maxSafeDrop) * state.swimBlend;
+        }
+        lastDiveDrop = diveFloorDrop;
+        root.setPosition(state.x, state.y - diveFloorDrop, state.z);
+        root.setEulerAngles(effPitchDeg, (state.yaw * 180.0) / Math.PI, 0);
 
         if (projectedShadow) {
             const groundY = sampleCoastMeshHeight(state.x, state.z);
@@ -732,6 +882,7 @@ export async function createPlayerCharacter(app, options = {}) {
     applyVisualTransform();
 
     let obstacles = [];
+    let getDynamicObstacles = null;
 
     return {
         entity: root,
@@ -739,6 +890,9 @@ export async function createPlayerCharacter(app, options = {}) {
         state,
         setObstacles(list) {
             obstacles = Array.isArray(list) ? list : [];
+        },
+        setDynamicObstacles(fn) {
+            getDynamicObstacles = typeof fn === 'function' ? fn : null;
         },
         bounds: {
             rawMinY: minY,
@@ -798,7 +952,7 @@ export async function createPlayerCharacter(app, options = {}) {
             applyVisualTransform();
         },
         getFocusPosition(out = new Vec3()) {
-            return out.set(state.x, state.y + targetHeight * 0.58, state.z);
+            return out.set(state.x, state.y - lastDiveDrop + targetHeight * 0.58, state.z);
         },
         teleport(x, z, yawRad = state.yaw) {
             state.x = x;
@@ -809,18 +963,24 @@ export async function createPlayerCharacter(app, options = {}) {
             state.jumpHeight = 0;
             state.grounded = true;
             state.yaw = yawRad;
-            state.y = sampleCoastMeshHeight(x, z);
+            const gY = sampleCoastMeshHeight(x, z);
+            const wY = getWaterHeight ? getWaterHeight(x, z) : -999.0;
+            const overDeep = Boolean(getWaterHeight && wY - gY > 1.05);
+            // Start at the swimming surface (not deep seabed) so diving moves smoothly downward.
+            state.y = overDeep ? (wY - 0.94) : gY;
             state.moveHoldTime = 0;
             state.runTimer = 0;
             state.exhaustTimer = 0;
             state.isRunning = false;
-            state.isSwimming = false;
-            state.swimBlend = 0;
+            state.isSwimming = overDeep;
+            state.swimBlend = overDeep ? 1.0 : 0;
             state.isDiving = false;
             state.shiftDiving = false;
             state.diveDepth = 0;
             state.diveTargetDepth = 0;
             state.divePitchDeg = 0;
+            state.swimVy = 0;
+            diveToggleQueued = false;
             if (hasAnims && modelEntity.anim?.baseLayer && currentAnim !== 'Idle') {
                 modelEntity.anim.baseLayer.transition('Idle', 0.0);
                 currentAnim = 'Idle';
@@ -840,8 +1000,9 @@ export async function createPlayerCharacter(app, options = {}) {
             const gY = sampleCoastMeshHeight(state.x, state.z);
             const wY = getWaterHeight(state.x, state.z);
             const depth = wY - gY;
-            if (depth <= 1.30) return false;
+            if (depth <= 1.05) return false;
             state.isSwimming = true;
+            state.swimBlend = 1.0;
             state.isDiving = true;
             state.shiftDiving = false;
             state.grounded = true;
@@ -849,11 +1010,11 @@ export async function createPlayerCharacter(app, options = {}) {
             state.jumpHeight = 0;
             state.isRunning = false;
             state.exhaustTimer = 0;
-            const maxDive = Math.max(0.75, depth - 1.25);
-            state.diveTargetDepth = Math.min(1.65, maxDive);
+            const maxDive = Math.max(0.85, depth - 0.94 + 0.15);
+            state.diveTargetDepth = Math.min(1.85, maxDive);
             return true;
         },
-        update(dt, cameraYawDeg) {
+        update(dt, cameraYawDeg, cameraPitchDeg = 0) {
             if (riding) return;
             let forward = 0;
             let right = 0;
@@ -865,15 +1026,29 @@ export async function createPlayerCharacter(app, options = {}) {
             }
             const shiftHeld = enabled && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
             const sprint = !state.isSwimming && shiftHeld;
-            const dive = state.isSwimming && shiftHeld;
-            const ascend = enabled && state.isDiving && keys.has('Space');
-            const descend = enabled && state.isDiving && (keys.has('KeyQ') || keys.has('ControlLeft') || keys.has('ControlRight'));
+            const toggleDive = enabled && state.isSwimming && diveToggleQueued;
+            diveToggleQueued = false;
             const jump = (state.isDiving || state.isSwimming) ? false : jumpQueued;
             jumpQueued = false;
 
-            stepCharacterPhysics(state, { forward, right, sprint, dive, jump, ascend, descend, cameraYawDeg }, dt, sampleCoastMeshHeight, getWaterHeight, obstacles);
+            const dyn = getDynamicObstacles && state.isSwimming ? getDynamicObstacles(state.x, state.z) : null;
+            const activeObstacles = (dyn && dyn.length > 0) ? obstacles.concat(dyn) : obstacles;
+            stepCharacterPhysics(
+                state,
+                { forward, right, sprint, toggleDive, jump, cameraYawDeg, cameraPitchDeg },
+                dt,
+                sampleCoastMeshHeight,
+                getWaterHeight,
+                activeObstacles
+            );
             syncAnimation();
             applyVisualTransform();
+        },
+        applySwimCoreMotion(timeSec) {
+            applyCoreBellyWave(timeSec);
+        },
+        restoreSwimCoreMotion() {
+            restoreCoreBellyWave();
         },
         syncSteeringHands(steeringNode, steerAngleDeg) {
             if (!riding || !steeringNode || Math.abs(steerAngleDeg) < 0.05) return;
@@ -883,6 +1058,7 @@ export async function createPlayerCharacter(app, options = {}) {
         destroy() {
             window.removeEventListener('keydown', onKeyDown);
             window.removeEventListener('keyup', onKeyUp);
+            window.removeEventListener('blur', onWindowBlur);
             projectedShadow?.entity.destroy();
             root.destroy();
         }

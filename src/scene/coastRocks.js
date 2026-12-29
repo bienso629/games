@@ -22,34 +22,100 @@ import { sampleCoastHeight } from './terrain.js';
  * seabed-embedded foundation walls; low stones seat directly onto the reef ocean floor.
  */
 export const ROCK_PLACEMENTS = [
-    // Completely separate rocky reef & sea-stack shoal around (340, -78),
+    // Completely separate wide rocky reef & sea-stack shoal around (340, -78),
     // across a wide deep ocean channel from the massive sandbar cay at (-110, 108).
-    { model: 'coast_rocks_01.glb', x: 332, z: -74, y: -1.75, scale: [0.76, 1.45, 0.68], yaw: 24 },
-    { model: 'coast_rocks_01.glb', x: 362, z: -88, y: -1.55, scale: [0.64, 1.35, 0.58], yaw: 148 },
 
-    // Rugged sea stacks rising out of the separate reef shoal
-    { model: 'coast_rocks_03.glb', x: 326, z: -80, y: -1.1, scale: [1.35, 2.25, 1.25], yaw: 32 },
-    { model: 'coast_rocks_03.glb', x: 358, z: -68, y: -1.2, scale: [1.25, 2.0, 1.15], yaw: -54 },
-    { model: 'coast_rocks_03.glb', x: 344, z: -96, y: -1.3, scale: [1.3, 2.1, 1.2], yaw: 118 },
+    // --- Tier 1: Core sea stacks & broad reef ridge (x: 294..394, z: -108..-50) ---
+    { model: 'coast_rocks_01.glb', x: 330, z: -76, y: -1.75, scale: [0.80, 1.55, 0.72], yaw: 24 },
+    { model: 'coast_rocks_01.glb', x: 364, z: -88, y: -1.60, scale: [0.70, 1.45, 0.64], yaw: 148 },
+    { model: 'coast_rocks_01.glb', x: 302, z: -68, y: -1.90, scale: [0.66, 1.38, 0.60], yaw: 212 },
+    { model: 'coast_rocks_01.glb', x: 386, z: -64, y: -1.95, scale: [0.64, 1.32, 0.58], yaw: 86 },
 
-    // Reef outcrops clustered strictly on the rocky shoal
-    { model: 'coast_rocks_05.glb', x: 318, z: -64, y: -0.8, scale: [3.6, 4.0, 3.3], yaw: 20 },
-    { model: 'coast_rocks_05.glb', x: 350, z: -82, y: -0.9, scale: [3.4, 3.7, 3.2], yaw: 128 },
-    { model: 'coast_rocks_05.glb', x: 368, z: -74, y: -1.0, scale: [3.5, 3.8, 3.2], yaw: 215 },
+    // Rugged sea stacks curving across the expanded plateau
+    { model: 'coast_rocks_03.glb', x: 320, z: -88, y: -1.15, scale: [1.38, 2.30, 1.26], yaw: 32 },
+    { model: 'coast_rocks_03.glb', x: 356, z: -66, y: -1.20, scale: [1.32, 2.10, 1.20], yaw: -54 },
+    { model: 'coast_rocks_03.glb', x: 344, z: -102, y: -1.35, scale: [1.35, 2.15, 1.22], yaw: 118 },
+    { model: 'coast_rocks_03.glb', x: 298, z: -86, y: -1.45, scale: [1.22, 1.92, 1.12], yaw: 176 },
+    { model: 'coast_rocks_03.glb', x: 378, z: -96, y: -1.50, scale: [1.28, 2.02, 1.18], yaw: 244 },
+    { model: 'coast_rocks_03.glb', x: 340, z: -52, y: -1.45, scale: [1.18, 1.85, 1.10], yaw: 68 },
 
-    // Surf boulders around the rocky shoal perimeter
-    { model: 'boulder_01.glb', x: 314, z: -84, y: -0.95, scale: [4.6, 4.0, 4.3], yaw: 42 },
-    { model: 'boulder_01.glb', x: 338, z: -60, y: -0.9, scale: [3.9, 3.4, 3.7], yaw: 158 },
-    { model: 'boulder_01.glb', x: 354, z: -58, y: -1.0, scale: [4.1, 3.5, 3.8], yaw: 274 },
-    { model: 'boulder_01.glb', x: 372, z: -86, y: -1.05, scale: [4.4, 3.8, 4.2], yaw: 92 },
+    // --- Tier 2: Reef outcrops & surf/apron boulders (mix emergent & submerged) ---
+    { model: 'coast_rocks_05.glb', x: 314, z: -60, y: -0.85, scale: [3.8, 4.1, 3.5], yaw: 20 },
+    { model: 'coast_rocks_05.glb', x: 350, z: -84, y: -0.90, scale: [3.6, 3.8, 3.3], yaw: 128 },
+    { model: 'coast_rocks_05.glb', x: 374, z: -74, y: -1.05, scale: [3.9, 3.9, 3.5], yaw: 215 },
+    { model: 'coast_rocks_05.glb', x: 288, z: -76, y: -1.30, scale: [3.5, 3.4, 3.2], yaw: 302 },
+    { model: 'coast_rocks_05.glb', x: 396, z: -82, y: -1.35, scale: [3.6, 3.3, 3.3], yaw: 74 },
+    { model: 'coast_rocks_05.glb', x: 328, z: -112, yOffset: -0.40, seatOnSeabed: true, scale: [3.7, 3.2, 3.4], yaw: 158 },
+    { model: 'coast_rocks_05.glb', x: 364, z: -48, yOffset: -0.42, seatOnSeabed: true, scale: [3.4, 2.9, 3.2], yaw: 266 },
+    { model: 'coast_rocks_05.glb', x: 304, z: -104, yOffset: -0.45, seatOnSeabed: true, scale: [3.5, 3.0, 3.3], yaw: 44 },
 
-    // Low reef rock clusters seated directly onto the sandy seabed
-    { model: 'sand_rocks_small_01.glb', x: 324, z: -58, yOffset: -0.14, seatOnSeabed: true, scale: [2.5, 2.4, 2.3], yaw: 14 },
-    { model: 'sand_rocks_small_01.glb', x: 348, z: -66, yOffset: -0.14, seatOnSeabed: true, scale: [2.4, 2.3, 2.2], yaw: 194 },
+    // Surf boulders & submerged base-apron boulders softening steep rock-to-sand edges
+    { model: 'boulder_01.glb', x: 308, z: -80, y: -1.00, scale: [4.8, 4.1, 4.4], yaw: 42 },
+    { model: 'boulder_01.glb', x: 334, z: -60, y: -0.95, scale: [4.1, 3.5, 3.8], yaw: 158 },
+    { model: 'boulder_01.glb', x: 354, z: -54, y: -1.05, scale: [4.3, 3.6, 4.0], yaw: 274 },
+    { model: 'boulder_01.glb', x: 382, z: -88, y: -1.15, scale: [4.6, 3.9, 4.3], yaw: 92 },
+    { model: 'boulder_01.glb', x: 286, z: -96, yOffset: -0.52, seatOnSeabed: true, scale: [4.2, 3.4, 3.9], yaw: 122 },
+    { model: 'boulder_01.glb', x: 294, z: -52, yOffset: -0.50, seatOnSeabed: true, scale: [3.9, 3.2, 3.7], yaw: 318 },
+    { model: 'boulder_01.glb', x: 320, z: -44, yOffset: -0.56, seatOnSeabed: true, scale: [3.8, 3.0, 3.5], yaw: 64 },
+    { model: 'boulder_01.glb', x: 360, z: -112, yOffset: -0.54, seatOnSeabed: true, scale: [4.4, 3.5, 4.1], yaw: 204 },
+    { model: 'boulder_01.glb', x: 392, z: -54, yOffset: -0.52, seatOnSeabed: true, scale: [4.1, 3.3, 3.8], yaw: 18 },
+    { model: 'boulder_01.glb', x: 404, z: -72, yOffset: -0.54, seatOnSeabed: true, scale: [4.3, 3.4, 4.0], yaw: 142 },
+    { model: 'boulder_01.glb', x: 400, z: -102, yOffset: -0.56, seatOnSeabed: true, scale: [3.8, 3.1, 3.6], yaw: 286 },
+    { model: 'boulder_01.glb', x: 278, z: -68, yOffset: -0.54, seatOnSeabed: true, scale: [3.6, 2.8, 3.4], yaw: 88 },
+    { model: 'boulder_01.glb', x: 344, z: -72, yOffset: -0.48, seatOnSeabed: true, scale: [3.2, 2.6, 3.0], yaw: 232 },
+    { model: 'boulder_01.glb', x: 316, z: -118, yOffset: -0.54, seatOnSeabed: true, scale: [3.7, 3.0, 3.5], yaw: 52 },
 
-    // Scattered stones seated directly on the reef ocean floor
-    { model: 'rock_09.glb', x: 330, z: -62, yOffset: -0.06, seatOnSeabed: true, scale: [16, 14, 15], yaw: 15 },
-    { model: 'rock_09.glb', x: 342, z: -70, yOffset: -0.06, seatOnSeabed: true, scale: [15, 13, 14], yaw: 132 }
+    // --- Tier 3: Small/medium submerged reef clusters (sand_rocks_small_01.glb x 18) ---
+    // Keep near-isotropic Y ratios so scanned sand pebbles never stretch into vertical spikes.
+    { model: 'sand_rocks_small_01.glb', x: 324, z: -56, yOffset: -0.20, seatOnSeabed: true, scale: [1.8, 2.0, 1.7], yaw: 14 },
+    { model: 'sand_rocks_small_01.glb', x: 348, z: -64, yOffset: -0.19, seatOnSeabed: true, scale: [1.7, 1.9, 1.6], yaw: 194 },
+    { model: 'sand_rocks_small_01.glb', x: 282, z: -58, yOffset: -0.21, seatOnSeabed: true, scale: [2.0, 2.2, 1.8], yaw: 72 },
+    { model: 'sand_rocks_small_01.glb', x: 278, z: -82, yOffset: -0.19, seatOnSeabed: true, scale: [1.6, 1.8, 1.5], yaw: 142 },
+    { model: 'sand_rocks_small_01.glb', x: 294, z: -110, yOffset: -0.22, seatOnSeabed: true, scale: [2.1, 2.3, 1.9], yaw: 256 },
+    { model: 'sand_rocks_small_01.glb', x: 306, z: -44, yOffset: -0.20, seatOnSeabed: true, scale: [1.9, 2.1, 1.7], yaw: 318 },
+    { model: 'sand_rocks_small_01.glb', x: 330, z: -42, yOffset: -0.18, seatOnSeabed: true, scale: [1.5, 1.7, 1.4], yaw: 48 },
+    { model: 'sand_rocks_small_01.glb', x: 356, z: -36, yOffset: -0.20, seatOnSeabed: true, scale: [1.8, 2.0, 1.7], yaw: 164 },
+    { model: 'sand_rocks_small_01.glb', x: 376, z: -44, yOffset: -0.19, seatOnSeabed: true, scale: [1.7, 1.9, 1.6], yaw: 232 },
+    { model: 'sand_rocks_small_01.glb', x: 398, z: -48, yOffset: -0.19, seatOnSeabed: true, scale: [1.6, 1.8, 1.5], yaw: 96 },
+    { model: 'sand_rocks_small_01.glb', x: 410, z: -68, yOffset: -0.22, seatOnSeabed: true, scale: [2.2, 2.4, 2.0], yaw: 12 },
+    { model: 'sand_rocks_small_01.glb', x: 408, z: -96, yOffset: -0.21, seatOnSeabed: true, scale: [1.9, 2.1, 1.8], yaw: 184 },
+    { model: 'sand_rocks_small_01.glb', x: 388, z: -114, yOffset: -0.20, seatOnSeabed: true, scale: [2.0, 2.2, 1.8], yaw: 292 },
+    { model: 'sand_rocks_small_01.glb', x: 368, z: -120, yOffset: -0.19, seatOnSeabed: true, scale: [1.7, 1.9, 1.6], yaw: 64 },
+    { model: 'sand_rocks_small_01.glb', x: 338, z: -122, yOffset: -0.21, seatOnSeabed: true, scale: [2.0, 2.2, 1.8], yaw: 128 },
+    { model: 'sand_rocks_small_01.glb', x: 300, z: -96, yOffset: -0.18, seatOnSeabed: true, scale: [1.4, 1.6, 1.3], yaw: 218 },
+    { model: 'sand_rocks_small_01.glb', x: 368, z: -62, yOffset: -0.18, seatOnSeabed: true, scale: [1.5, 1.7, 1.4], yaw: 344 },
+    { model: 'sand_rocks_small_01.glb', x: 334, z: -92, yOffset: -0.19, seatOnSeabed: true, scale: [1.6, 1.8, 1.5], yaw: 82 },
+
+    // --- Tier 4: Surrounding seabed stones & rubble (rock_09.glb x 28) ---
+    // Raw scan is 0.074x0.033x0.145m, so taller Y ratios & deeper embedding eliminate flat-bottom slits.
+    { model: 'rock_09.glb', x: 330, z: -62, yOffset: -0.24, seatOnSeabed: true, scale: [24, 34, 22], yaw: 15 },
+    { model: 'rock_09.glb', x: 342, z: -70, yOffset: -0.22, seatOnSeabed: true, scale: [22, 30, 20], yaw: 132 },
+    { model: 'rock_09.glb', x: 277, z: -53, yOffset: -0.28, seatOnSeabed: true, scale: [28, 38, 26], yaw: 44 },
+    { model: 'rock_09.glb', x: 272, z: -72, yOffset: -0.26, seatOnSeabed: true, scale: [24, 34, 22], yaw: 196 },
+    { model: 'rock_09.glb', x: 276, z: -96, yOffset: -0.30, seatOnSeabed: true, scale: [32, 42, 29], yaw: 282 },
+    { model: 'rock_09.glb', x: 286, z: -116, yOffset: -0.24, seatOnSeabed: true, scale: [20, 28, 19], yaw: 68 },
+    { model: 'rock_09.glb', x: 302, z: -124, yOffset: -0.28, seatOnSeabed: true, scale: [30, 40, 27], yaw: 154 },
+    { model: 'rock_09.glb', x: 288, z: -42, yOffset: -0.26, seatOnSeabed: true, scale: [26, 36, 24], yaw: 238 },
+    { model: 'rock_09.glb', x: 304, z: -32, yOffset: -0.22, seatOnSeabed: true, scale: [19, 26, 18], yaw: 312 },
+    { model: 'rock_09.glb', x: 322, z: -30, yOffset: -0.26, seatOnSeabed: true, scale: [27, 36, 25], yaw: 26 },
+    { model: 'rock_09.glb', x: 344, z: -28, yOffset: -0.24, seatOnSeabed: true, scale: [22, 30, 20], yaw: 118 },
+    { model: 'rock_09.glb', x: 368, z: -31, yOffset: -0.28, seatOnSeabed: true, scale: [31, 40, 28], yaw: 204 },
+    { model: 'rock_09.glb', x: 390, z: -38, yOffset: -0.22, seatOnSeabed: true, scale: [21, 29, 19], yaw: 294 },
+    { model: 'rock_09.glb', x: 410, z: -58, yOffset: -0.26, seatOnSeabed: true, scale: [26, 34, 24], yaw: 82 },
+    { model: 'rock_09.glb', x: 416, z: -80, yOffset: -0.30, seatOnSeabed: true, scale: [33, 42, 30], yaw: 168 },
+    { model: 'rock_09.glb', x: 412, z: -106, yOffset: -0.24, seatOnSeabed: true, scale: [22, 30, 20], yaw: 256 },
+    { model: 'rock_09.glb', x: 382, z: -124, yOffset: -0.28, seatOnSeabed: true, scale: [29, 38, 26], yaw: 36 },
+    { model: 'rock_09.glb', x: 352, z: -130, yOffset: -0.22, seatOnSeabed: true, scale: [20, 28, 19], yaw: 146 },
+    { model: 'rock_09.glb', x: 320, z: -130, yOffset: -0.26, seatOnSeabed: true, scale: [26, 36, 24], yaw: 226 },
+    { model: 'rock_09.glb', x: 312, z: -72, yOffset: -0.22, seatOnSeabed: true, scale: [18, 26, 17], yaw: 92 },
+    { model: 'rock_09.glb', x: 290, z: -66, yOffset: -0.24, seatOnSeabed: true, scale: [24, 34, 22], yaw: 274 },
+    { model: 'rock_09.glb', x: 386, z: -76, yOffset: -0.22, seatOnSeabed: true, scale: [19, 28, 18], yaw: 184 },
+    { model: 'rock_09.glb', x: 334, z: -34, yOffset: -0.24, seatOnSeabed: true, scale: [25, 34, 23], yaw: 58 },
+    { model: 'rock_09.glb', x: 328, z: -37, yOffset: -0.22, seatOnSeabed: true, scale: [17, 24, 16], yaw: 174 },
+    { model: 'rock_09.glb', x: 338, z: -39, yOffset: -0.24, seatOnSeabed: true, scale: [21, 28, 19], yaw: 302 },
+    { model: 'rock_09.glb', x: 326, z: -48, yOffset: -0.22, seatOnSeabed: true, scale: [19, 26, 18], yaw: 114 },
+    { model: 'rock_09.glb', x: 344, z: -44, yOffset: -0.24, seatOnSeabed: true, scale: [23, 30, 21], yaw: 238 },
+    { model: 'rock_09.glb', x: 336, z: -45, yOffset: -0.20, seatOnSeabed: true, scale: [15, 22, 14], yaw: 28 }
 ];
 
 function loadContainer(app, url) {
@@ -164,8 +230,9 @@ function buildRockFoundation(app, sampled, placement, mat, seed) {
     const { verts, count, cx, cz, minY, maxY } = sampled;
     if (count < 12) return null;
 
-    const SECTORS = 64;
-    const RINGS = 5;
+    const isLow = Boolean(placement.seatOnSeabed);
+    const SECTORS = isLow ? 24 : 64;
+    const RINGS = isLow ? 3 : 5;
     const maxR = new Float32Array(SECTORS);
     const outerTopY = new Float32Array(SECTORS).fill(-Infinity);
     const rimY = new Float32Array(SECTORS).fill(Infinity);
@@ -235,15 +302,14 @@ function buildRockFoundation(app, sampled, placement, mat, seed) {
     }
     arcLen[SECTORS] = totalArc;
     const uTiles = Math.max(2, Math.round(totalArc / 5.5));
-    const isLow = Boolean(placement.seatOnSeabed);
     const buryDepth = isLow ? 0.95 : 1.85;
 
     for (let k = 0; k < RINGS; k++) {
         const t = k / (RINGS - 1);
-        // Hug right along the outer rim lip at t=0 (eliminating overhanging thin eaves),
-        // then flare outward naturally as the foundation plunges into the sandy seabed.
+        // Low seabed stones tuck their skirt inward so no pancake pedestal rim protrudes;
+        // tall sea stacks hug the outer lip and flare gently into the sandy seabed.
         const flare = isLow
-            ? (0.985 + 0.19 * t)
+            ? (0.89 + 0.08 * t)
             : (0.988 + 0.08 * t + 0.24 * t * t);
 
         for (let s = 0; s <= SECTORS; s++) {
@@ -264,9 +330,9 @@ function buildRockFoundation(app, sampled, placement, mat, seed) {
             const wx = cx + cosA * rWorld;
             const wz = cz + sinA * rWorld;
 
-            const topAnchor = Math.min(outerTopY[idx] - 0.04, rimY[idx] + 0.05);
-            const footX = cx + cosA * Math.max(0.15, baseR * (isLow ? 1.18 : 1.31));
-            const footZ = cz + sinA * Math.max(0.15, baseR * (isLow ? 1.18 : 1.31));
+            const topAnchor = Math.min(outerTopY[idx] - 0.02, rimY[idx] + (isLow ? Math.min(0.28, (maxY - minY) * 0.45) : 0.05));
+            const footX = cx + cosA * Math.max(0.15, baseR * (isLow ? 0.97 : 1.31));
+            const footZ = cz + sinA * Math.max(0.15, baseR * (isLow ? 0.97 : 1.31));
             const botAnchor = Math.min(topAnchor - 0.25, sampleCoastHeight(footX, footZ) - buryDepth);
             const wy = topAnchor + (botAnchor - topAnchor) * t;
 
@@ -298,7 +364,7 @@ function buildRockFoundation(app, sampled, placement, mat, seed) {
     const entity = new Entity(`RockFoundation_${placement.model}`);
     entity.addComponent('render', {
         meshInstances: [mi],
-        castShadows: true,
+        castShadows: !isLow,
         receiveShadows: true
     });
     return { entity, positions: pos };
@@ -381,7 +447,8 @@ export async function loadCoastRocks(app) {
 
     const root = new Entity('CoastRocks');
     app.root.addChild(root);
-    const colliders = [];
+    const colliderMap = new Map();
+    const cell = 1.6;
     const foundations = [];
     const box = new BoundingBox();
 
@@ -389,7 +456,7 @@ export async function loadCoastRocks(app) {
         const p = ROCK_PLACEMENTS[i];
         const container = resources.get(p.model);
         const inst = container.instantiateRenderEntity({
-            castShadows: true,
+            castShadows: !p.seatOnSeabed,
             receiveShadows: true
         });
         const groundY = sampleCoastHeight(p.x, p.z);
@@ -424,12 +491,20 @@ export async function loadCoastRocks(app) {
             root.addChild(foundation.entity);
             foundations.push(foundation.entity);
         }
+        // Deduplicate overlapping rock/foundation grid cells globally with identical solid coverage.
         for (const c of extractRockColliders(sampled, foundation?.positions)) {
-            colliders.push(c);
+            const key = `${Math.round(c.x / cell)},${Math.round(c.z / cell)}`;
+            const prev = colliderMap.get(key);
+            if (!prev) {
+                colliderMap.set(key, c);
+            } else {
+                prev.minY = Math.min(prev.minY, c.minY);
+                prev.maxY = Math.max(prev.maxY, c.maxY);
+            }
         }
     }
 
-    root.rockColliders = colliders;
+    root.rockColliders = [...colliderMap.values()];
     root.foundations = foundations;
     return root;
 }

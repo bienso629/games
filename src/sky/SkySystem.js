@@ -157,9 +157,11 @@ export class SkySystem {
         this.rebuild();
     }
 
-    setUnderwaterBlend(blend) {
+    setUnderwaterBlend(blend, uwDepth = 0.0) {
         this._uwBlend = Math.max(0.0, Math.min(1.0, blend));
+        this._uwDepth = Math.max(0.0, uwDepth);
         this.domeMaterial.setParameter('uUnderwaterBlend', this._uwBlend);
+        this.domeMaterial.setParameter('uUwDepth', this._uwDepth);
     }
 
     setParameters(patch) {
@@ -229,7 +231,9 @@ export class SkySystem {
         this.domeMaterial.setParameter('uSunColor', lightInfo.color);
         this.domeMaterial.setParameter('uSunIntensity', sunRadiance);
         if (this._uwBlend === undefined) this._uwBlend = 0.0;
+        if (this._uwDepth === undefined) this._uwDepth = 0.0;
         this.domeMaterial.setParameter('uUnderwaterBlend', this._uwBlend);
+        this.domeMaterial.setParameter('uUwDepth', this._uwDepth);
         this.domeMaterial.setParameter('uStorm', 0.0);
         this.domeMaterial.setParameter('uTime', 0.0);
         this.domeMaterial.setParameter('uLightningFlash', 0.0);

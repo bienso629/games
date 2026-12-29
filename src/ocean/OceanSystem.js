@@ -181,13 +181,19 @@ export class OceanSystem {
         m.setParameter('uJetskiUp', [0.0, 1.0, 0.0]);
         m.setParameter('uJetskiFwd3', [0.0, 0.0, 1.0]);
         m.setParameter('uUnderwaterBlend', 0.0);
+        m.setParameter('uUwDepth', 0.0);
         m.setParameter('uStorm', 0.0);
         m.setParameter('uLightningFlash', 0.0);
         m.setParameter('uLightningDir', [0.35, 0.42, -0.84]);
     }
 
-    setUnderwaterBlend(blend) {
-        this.material.setParameter('uUnderwaterBlend', Math.max(0.0, Math.min(1.0, blend)));
+    setUnderwaterBlend(blend, uwDepth = 0.0) {
+        const clamped = Math.max(0.0, Math.min(1.0, blend));
+        this.material.setParameter('uUnderwaterBlend', clamped);
+        this.material.setParameter('uUwDepth', Math.max(0.0, uwDepth));
+        // Disable ocean depth writes while submerged so distant wave troughs never slice
+        // translucent god-rays, fish, or rising bubbles along a flat horizontal seam.
+        this.material.depthWrite = clamped < 0.05;
     }
 
     setStorm(intensity, lightningFlash = 0.0, lightningDir = null) {

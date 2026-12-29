@@ -141,32 +141,60 @@ test('stepCharacterPhysics dives underwater, respects depth controls and seabed 
     assert.equal(state.isDiving, false, 'expected auto-surface on shallow sandbar');
 });
 
-test('stepCharacterPhysics dives deeper while Shift is held and surfaces upon release', () => {
+test('stepCharacterPhysics toggles dive mode with Shift and steers 3D depth via camera pitch', () => {
     const state = makeState(0, -10);
-    const seabed = () => -6.0;
+    const seabed = () => -12.0;
     const waveY = () => 0.0;
     state.isSwimming = true;
 
-    // Brief Shift hold dives smoothly below the surface
-    for (let i = 0; i < 12; i++) {
-        stepCharacterPhysics(state, { forward: 0, right: 0, sprint: false, dive: true, jump: false, cameraYawDeg: 0 }, 0.05, seabed, waveY);
+    // Tapping Shift once enters dive mode and stays submerged after release
+    stepCharacterPhysics(state, { forward: 0, right: 0, sprint: false, toggleDive: true, jump: false, cameraYawDeg: 0, cameraPitchDeg: 10 }, 0.05, seabed, waveY);
+    for (let i = 0; i < 20; i++) {
+        stepCharacterPhysics(state, { forward: 0, right: 0, sprint: false, toggleDive: false, jump: false, cameraYawDeg: 0, cameraPitchDeg: 10 }, 0.05, seabed, waveY);
     }
-    assert.equal(state.isDiving, true, 'expected holding Shift in deep water to start diving');
-    const shallowDive = state.diveDepth;
-    assert.ok(shallowDive > 0.6, `expected initial dive depth > 0.6, got ${shallowDive}`);
+    assert.equal(state.isDiving, true, 'expected pressing Shift once to enter and hold dive mode');
+    const initialDive = state.diveDepth;
+    assert.ok(initialDive > 1.4, `expected diver to stay submerged after Shift release, got ${initialDive}`);
 
-    // Holding Shift longer dives deeper continuously
+    // Looking down (cameraPitchDeg = +38) + forward dives diagonally forward & downward with nose-down pitch (> 0)
+    const z0 = state.z;
     for (let i = 0; i < 24; i++) {
-        stepCharacterPhysics(state, { forward: 0, right: 0, sprint: false, dive: true, jump: false, cameraYawDeg: 0 }, 0.05, seabed, waveY);
+        stepCharacterPhysics(state, { forward: 1, right: 0, sprint: false, jump: false, cameraYawDeg: 0, cameraPitchDeg: 38 }, 0.05, seabed, waveY);
     }
-    assert.ok(state.diveDepth > shallowDive + 1.2, `expected continued Shift hold to dive deeper: ${shallowDive} -> ${state.diveDepth}`);
-    assert.ok(state.y >= -6.0, `expected diver to stay clamped above seabed, got y=${state.y}`);
+    assert.ok(state.diveDepth > initialDive + 1.8, `expected camera look-down + forward to dive deeper: ${initialDive} -> ${state.diveDepth}`);
+    assert.ok(state.z < z0 - 2.0, `expected forward displacement while diving diagonally: ${z0} -> ${state.z}`);
+    assert.ok(state.divePitchDeg > 8.0, `expected nose-down pitch (> 0) when diving down, got ${state.divePitchDeg}`);
+    assert.ok(state.y >= -12.0, `expected diver to stay clamped above seabed, got y=${state.y}`);
 
-    // Releasing Shift buoys the character smoothly all the way back to the ocean surface
-    for (let i = 0; i < 60; i++) {
-        stepCharacterPhysics(state, { forward: 0, right: 0, sprint: false, dive: false, jump: false, cameraYawDeg: 0 }, 0.05, seabed, waveY);
+    // Looking up (cameraPitchDeg = -35) + forward swims diagonally forward & upward with nose-up pitch (< 0)
+    const deepest = state.diveDepth;
+    for (let i = 0; i < 20; i++) {
+        stepCharacterPhysics(state, { forward: 1, right: 0, sprint: false, jump: false, cameraYawDeg: 0, cameraPitchDeg: -35 }, 0.05, seabed, waveY);
     }
-    assert.equal(state.isDiving, false, 'expected releasing Shift to surface cleanly');
+    assert.ok(state.diveDepth < deepest - 1.2 && state.isDiving, `expected camera look-up + forward to climb while diving: ${deepest} -> ${state.diveDepth}`);
+    assert.ok(state.divePitchDeg < -8.0, `expected nose-up pitch (< 0) when swimming up, got ${state.divePitchDeg}`);
+
+    // Diagonal steering (forward + right while looking down) moves in X, Z, and depth simultaneously
+    const xDiag = state.x, zDiag = state.z, dDiag = state.diveDepth;
+    for (let i = 0; i < 20; i++) {
+        stepCharacterPhysics(state, { forward: 1, right: 1, sprint: false, jump: false, cameraYawDeg: 0, cameraPitchDeg: 28 }, 0.05, seabed, waveY);
+    }
+    assert.ok(state.x > xDiag + 0.8 && state.z < zDiag - 0.8 && state.diveDepth > dDiag + 0.6,
+        `expected oblique 3D motion: dx=${(state.x - xDiag).toFixed(2)}, dz=${(state.z - zDiag).toFixed(2)}, dd=${(state.diveDepth - dDiag).toFixed(2)}`);
+
+    // Releasing movement hovers at current depth instead of bouncing back
+    const hoverDepth = state.diveDepth;
+    for (let i = 0; i < 15; i++) {
+        stepCharacterPhysics(state, { forward: 0, right: 0, sprint: false, jump: false, cameraYawDeg: 0, cameraPitchDeg: 28 }, 0.05, seabed, waveY);
+    }
+    assert.ok(Math.abs(state.diveDepth - hoverDepth) < 0.25 && state.isDiving, `expected neutral hover, drifted ${hoverDepth} -> ${state.diveDepth}`);
+
+    // Pressing Shift a second time exits dive mode and buoys smoothly back to surface
+    stepCharacterPhysics(state, { forward: 0, right: 0, sprint: false, toggleDive: true, jump: false, cameraYawDeg: 0, cameraPitchDeg: 0 }, 0.05, seabed, waveY);
+    for (let i = 0; i < 75; i++) {
+        stepCharacterPhysics(state, { forward: 0, right: 0, sprint: false, toggleDive: false, jump: false, cameraYawDeg: 0, cameraPitchDeg: 0 }, 0.05, seabed, waveY);
+    }
+    assert.equal(state.isDiving, false, 'expected second Shift press to surface cleanly');
     assert.equal(state.diveDepth, 0, 'expected diveDepth to reset to 0 on surface');
 });
 
@@ -200,7 +228,7 @@ test('stepCharacterPhysics blocks walking, swimming, and diving through solid re
     diver.diveTargetDepth = 3.2;
     diver.y = -4.1;
     for (let i = 0; i < 60; i++) {
-        stepCharacterPhysics(diver, { forward: 1, right: 0, sprint: false, dive: true, jump: false, cameraYawDeg: 0 }, 0.05, seabed, waveY, seaStack);
+        stepCharacterPhysics(diver, { forward: 1, right: 0, sprint: false, jump: false, cameraYawDeg: 0 }, 0.05, seabed, waveY, seaStack);
     }
     assert.ok(diver.z > -4.0 + 0.5, `expected diver blocked outside submerged rock base, got z=${diver.z}`);
 
@@ -213,4 +241,42 @@ test('stepCharacterPhysics blocks walking, swimming, and diving through solid re
         stepCharacterPhysics(passer, { forward: 1, right: 0, sprint: true, jump: false, cameraYawDeg: 0 }, 0.05, seabed, waveY, deepStone);
     }
     assert.ok(passer.z < -8.0, `expected swimmer to glide freely over deep submerged stone, got z=${passer.z}`);
+});
+
+test('stepCharacterPhysics blocks walking, running, and jumping through coconut palm trunks', async () => {
+    const { sampleCoastHeight, sampleCoastNormal } = await import('../src/scene/terrain.js');
+    const { buildVegetationLayout, buildPalmColliders, samplePalmTrunkPoint } = await import('../src/scene/vegetationPlan.js');
+    const layout = buildVegetationLayout(sampleCoastHeight, sampleCoastNormal, 202612);
+    const palmColliders = buildPalmColliders(layout.palms);
+    assert.equal(palmColliders.length, layout.palms.length * 4);
+    assert.ok(palmColliders.every((c) => c.noTopStand === true));
+
+    const waterLow = () => -20;
+    for (const p of layout.palms) {
+        const chest = samplePalmTrunkPoint(p, 0.14);
+        const startAngles = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
+        for (const ang of startAngles) {
+            const state = {
+                x: p.x + Math.cos(ang) * 3.0,
+                y: sampleCoastHeight(p.x + Math.cos(ang) * 3.0, p.z + Math.sin(ang) * 3.0),
+                z: p.z + Math.sin(ang) * 3.0,
+                vx: 0, vy: 0, vz: 0, yaw: 0, grounded: true, jumpHeight: 0, moveHoldTime: 2.5
+            };
+            // Aim camera directly toward palm trunk center
+            const camYawDeg = (Math.atan2(Math.cos(ang), Math.sin(ang)) * 180) / Math.PI;
+            for (let i = 0; i < 80; i++) {
+                stepCharacterPhysics(
+                    state,
+                    { forward: 1, right: 0, sprint: true, jump: i === 25, cameraYawDeg: camYawDeg },
+                    0.05,
+                    sampleCoastHeight,
+                    waterLow,
+                    palmColliders
+                );
+                const dBase = Math.hypot(state.x - p.x, state.z - p.z);
+                const dChest = Math.hypot(state.x - chest.x, state.z - chest.z);
+                assert.ok(dBase > p.radius * 1.85 || dChest > chest.radius * 0.9, `penetrated palm at (${p.x},${p.z}): dBase=${dBase.toFixed(3)}, dChest=${dChest.toFixed(3)}`);
+            }
+        }
+    }
 });

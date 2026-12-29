@@ -254,11 +254,23 @@ float sampleCoastHeight(vec2 xz) {
     float sandDetail = (coastalFbm(vec2(x * 0.011, z * 0.013)) - 0.48) * 2.1 * smoothstep(-3.0, 1.5, sandRaw)
                      + (1.0 - abs(coastalFbm(vec2(x * 0.025 + 1.9, z * 0.028 - 0.8)) * 2.0 - 1.0) - 0.5) * 0.85 * smoothstep(1.0, 4.5, sandRaw);
 
-    vec2 rf = (xz - vec2(340.0, -78.0)) / vec2(56.0, 42.0);
-    float reefShelf = 14.8 * exp(-dot(rf, rf));
+    vec2 rf = (xz - vec2(340.0, -78.0)) / vec2(92.0, 68.0);
+    float rf2 = dot(rf, rf);
+    float reefShelf = 14.8 * exp(-rf2 * (0.42 + 0.22 * rf2));
+
+    // Keep identical undulating deep seabed relief formula with src/scene/terrain.js.
+    float outerBorderFade = 1.0 - smoothstep(420.0, 505.0, length(xz - vec2(10.0, 40.0)));
+    float reefProtect = 1.0 - smoothstep(0.25, 2.2, reefShelf);
+    float seabedMask = (1.0 - smoothstep(-12.0, -7.2, sandRaw)) * reefProtect * outerBorderFade;
+    float sbWarp = coastalFbm(vec2(x * 0.012, z * 0.013));
+    float macroBasin = (coastalFbm(vec2(x * 0.016 + 5.7, z * 0.017 - 3.2)) - 0.56) * 8.4;
+    float ridgeWave = sin(x * 0.036 + z * 0.024 + 2.4 * sbWarp - 3.9) * 2.4;
+    float medDunes = (coastalFbm(vec2(x * 0.056 - 2.1, z * 0.052 + 4.8)) - 0.52) * 5.2;
+    float rawRelief = macroBasin + ridgeWave + medDunes;
+    float seabedRelief = (rawRelief - max(0.0, rawRelief - 2.0) * 0.72) * seabedMask;
 
     float outerDrop = smoothstep(495.0, 640.0, length(xz - vec2(10.0, 40.0))) * 16.0;
-    return sandRaw + sandDetail + reefShelf - outerDrop;
+    return sandRaw + sandDetail + seabedRelief + reefShelf - outerDrop;
 }
 `;
 
@@ -531,6 +543,7 @@ uniform vec3 uJetskiRight;
 uniform vec3 uJetskiUp;
 uniform vec3 uJetskiFwd3;
 uniform float uUnderwaterBlend;
+uniform float uUwDepth;
 uniform float uStorm;
 uniform float uLightningFlash;
 uniform vec3 uLightningDir;
@@ -704,7 +717,129 @@ void main() {
     vec2 rainRip = (uStorm > 0.001 && dist < 52.0)
         ? rainRippleSlope(vFlatXZ, uTime) * uStorm * (1.0 - smoothstep(14.0, 52.0, dist))
         : vec2(0.0);
-    vec2 rawSlope = (dv0.xy + dv1.xy * 0.82) * uAmplitude * shoreSlopeDamp + vSurfSlope + micro + rainRip;
+    // --- Compute jetski Kelvin V-wake frame & 3D wave-slope normal perturbation BEFORE shading ---
+    // Produces real tilted V-wave crests catching sun/sky reflections + feathered bow-to-stern spray
+    // + calm glassy darkened central slipstream matching the reference riverbus wake physics.
+    vec2 wakeSlope = vec2(0.0);
+    float jetskiFoam = 0.0;
+    float wakeCalm = 0.0;
+    float jSpeed = abs(uJetskiSpeed);
+    if (jSpeed > 0.45 && dist < 110.0) {
+        vec2 jDeltaXZ = vWorldPos.xz - uJetskiPos3.xz;
+        if (dot(jDeltaXZ, jDeltaXZ) < 38.0 * 38.0) {
+            float jDir = uJetskiSpeed >= 0.0 ? 1.0 : -1.0;
+            vec3 jFwd3 = normalize(uJetskiFwd3) * jDir;
+            vec3 jLeft3 = -normalize(uJetskiRight) * jDir;
+            vec3 jUp3 = normalize(uJetskiUp);
+
+            vec3 rel3 = vWorldPos - uJetskiPos3;
+            // Origin of bow water-entry where hull slices the surface (+1.18 forward, -1.20 reverse).
+            float originOff = jDir > 0.0 ? 1.18 : 1.20;
+            float localFwd = dot(rel3, jFwd3);
+            float localLat = dot(rel3, jLeft3);
+            float localY = dot(rel3, jUp3);
+            float behindL = originOff - localFwd;
+
+            vec2 hFwd = normalize(uJetskiFwd + vec2(1e-6, 0.0)) * jDir;
+            vec2 hLeft = vec2(-hFwd.y, hFwd.x);
+            float transomDist = jDir > 0.0 ? 2.93 : 2.95;
+            vec3 transomW = uJetskiPos3 - jFwd3 * (transomDist - originOff) - jUp3 * 0.08;
+            vec2 hRel = vWorldPos.xz - transomW.xz;
+            float behindH = transomDist - dot(hRel, hFwd);
+
+            // Transition seamlessly from 3D hull frame (bow -> stern) to water-surface XZ frame.
+            float aftBlend = smoothstep(2.35, 3.60, behindL);
+            float behind = mix(behindL, behindH, aftBlend);
+
+            float spdNorm = clamp(jSpeed / 36.0, 0.0, 1.0);
+            float wakeLen = mix(11.0, 32.0, spdNorm);
+            if (behind > -0.15 && behind < wakeLen) {
+                float aftCurveDist = max(0.0, behind - transomDist);
+                float curveGain = mix(0.014, 0.008, uStorm);
+                float curveOffset = uJetskiSteer * jDir * aftCurveDist * aftCurveDist * curveGain;
+                float latH = dot(hRel, hLeft) - curveOffset;
+                float lat = mix(localLat, latH, aftBlend);
+                float absLat = abs(lat);
+                float latSign = lat >= 0.0 ? 1.0 : -1.0;
+
+                // Smoothly gate hull-side bow spray by water contact; trail wake ramps organically from bow to stern
+                // without any hard perpendicular cutoff bar when the hull crests a wave.
+                float hullContact = smoothstep(-0.55, -0.05, localY) * (1.0 - smoothstep(0.18, 0.36, localY));
+                float contactMask = mix(max(0.45, hullContact), 1.0, smoothstep(0.5, 4.2, behind));
+                float spdFactor = smoothstep(0.45, 7.0, jSpeed);
+                float distFade = 1.0 - smoothstep(42.0, 110.0, dist);
+                float startFade = smoothstep(-0.15, 0.95, behind);
+                float waveEndFade = pow(1.0 - smoothstep(wakeLen * 0.14, wakeLen, behind), 1.15);
+
+                // Kelvin diverging V-arm geometry (tight along hull sides, widening steadily aft).
+                float spreadSlope = mix(0.22, 0.29, spdNorm);
+                float armCenter = 0.56 + max(0.0, behind) * spreadSlope;
+                float dArm = absLat - armCenter;
+
+                // 1) Real 3D tilted Kelvin V-wave crests (primary + secondary fanned harmonic ripple train).
+                // Moderately anisotropic domain-warped turbulence gives swirling feathery whitewater (zero comb rays or dots).
+                vec2 advect = vWorldPos.xz - hFwd * uTime * (1.35 + jSpeed * 0.042);
+                vec2 warpVec = vec2(
+                    waterFbm(advect * 1.15 + vec2(3.1, -1.7)) - 0.5,
+                    waterFbm(advect * 1.15 + vec2(-2.4, 4.3)) - 0.5
+                );
+                vec2 swirlUv = vec2(dArm * 1.95, behind * 0.92 - uTime * (1.45 + jSpeed * 0.045)) + warpVec * 1.65;
+                float wMacro = waterFbm(swirlUv * 0.95 + vec2(1.3, -0.7));
+                float wStreak = waterFbm(swirlUv * vec2(1.55, 1.08) + vec2(wMacro * 1.25, -wMacro * 0.9));
+                float wLace = waterNoise(advect * 4.8 + warpVec * 2.4 + vec2(uTime * 0.24, -uTime * 0.34));
+                float wSpeck = waterNoise(advect * 11.5 - vec2(uTime * 0.18, uTime * 0.26));
+                float warp = warpVec.x * (0.14 + max(0.0, behind) * 0.032);
+
+                float armW = 0.28 + max(0.0, behind) * 0.072;
+                float uArm = (dArm + warp) / armW;
+                // Asymmetric steep ridge slope: bright sky-catching outer face + dark inner trough.
+                float primaryWave = (-uArm * exp(-uArm * uArm * 1.35)) * 1.40
+                                  + sin(uArm * 2.85) * exp(-uArm * uArm * 0.68) * 0.50;
+                // Parallel fanned Kelvin harmonics radiating well outside the foam apron.
+                float harmonicEnv = smoothstep(-0.10, 0.72, dArm) * (1.0 - smoothstep(1.8, 6.4, dArm));
+                float harmonicWave = sin(dArm * (5.2 - spdNorm * 1.0) - max(0.0, behind) * 0.44 + wMacro * 1.5) * harmonicEnv * 0.66;
+
+                // Turbulent fine churn right behind stern inside the V corridor.
+                float innerMask = 1.0 - smoothstep(armCenter * 0.55, armCenter * 1.08, absLat);
+                float sternChurnEnv = smoothstep(transomDist - 0.8, transomDist + 1.0, behind) * (1.0 - smoothstep(transomDist + 2.5, wakeLen * 0.52, behind));
+                float churnPhase = dot(vWorldPos.xz, hFwd) * 5.2 + uTime * 6.2;
+                vec2 churnGrad = vec2(cos(churnPhase + wStreak * 3.0), sin(churnPhase * 0.85 - wMacro * 3.4)) * innerMask * sternChurnEnv * 0.18;
+
+                float waveAmp = mix(0.32, 0.64, spdNorm) * contactMask * spdFactor * distFade * startFade * waveEndFade;
+                vec2 armGradDir = hLeft * latSign - hFwd * spreadSlope;
+                wakeSlope = armGradDir * ((primaryWave + harmonicWave) * waveAmp) + churnGrad * (spdFactor * distFade * contactMask);
+
+                // Calmed glassy darker central slipstream behind transom (iconic reference contrast).
+                wakeCalm = innerMask * smoothstep(transomDist - 0.5, transomDist + 1.2, behind) * (1.0 - smoothstep(wakeLen * 0.36, wakeLen, behind)) * spdFactor * contactMask;
+
+                // 2) Crisp bow-to-stern tight hull contact ribbon + organic swirling Kelvin V foam wings.
+                float hullRibbonW = 0.095 + clamp(behind, 0.0, transomDist) * 0.042;
+                float hullSideEnv = exp(-pow((dArm + warp * 0.35) / hullRibbonW, 2.0)) * (1.0 - smoothstep(transomDist - 0.3, transomDist + 2.6, behind));
+                float bowSpray = hullSideEnv * hullContact * smoothstep(0.20, 0.68, wStreak * 0.58 + wLace * 0.42 + 0.22) * 0.88;
+
+                float foamArmW = 0.18 + max(0.0, behind) * 0.092;
+                float foamCore = exp(-pow((dArm + warp) / foamArmW, 2.0));
+                float foamApron = exp(-pow((dArm + warp * 1.2 - 0.22) / (foamArmW * 2.1), 2.0)) * 0.50;
+                float age = smoothstep(0.8, wakeLen, behind);
+                float texSig = wMacro * 0.34 + wStreak * 0.36 + wLace * 0.20 + wSpeck * 0.10;
+                float thresh = mix(0.24, 0.82, age);
+                float foamBreak = smoothstep(thresh, thresh + 0.36, texSig);
+                float endFade = pow(1.0 - smoothstep(wakeLen * 0.16, wakeLen, behind), 1.24);
+                float outerV = (foamCore + foamApron * 0.72) * foamBreak * endFade;
+
+                // Sleek tapered stern wash melting softly behind transom (zero blunt edge).
+                float sternTaper = smoothstep(transomDist - 0.4, transomDist + 2.2, behind);
+                float transomWash = innerMask * sternTaper
+                                  * (1.0 - smoothstep(transomDist + 1.2, transomDist + 11.5, behind))
+                                  * smoothstep(mix(0.28, 0.80, smoothstep(transomDist, transomDist + 11.5, behind)), 0.98, texSig + 0.10)
+                                  * 0.46;
+
+                jetskiFoam = clamp(max(bowSpray, max(outerV, transomWash) * contactMask) * startFade * spdFactor * 0.78, 0.0, 0.74);
+            }
+        }
+    }
+
+    vec2 rawSlope = (dv0.xy + dv1.xy * 0.82) * uAmplitude * shoreSlopeDamp + vSurfSlope + micro + rainRip + wakeSlope;
     float divD = (dv0.z + dv1.z * 0.65) * uAmplitude * shoreSlopeDamp;
     vec2 slope = rawSlope / max(1.0 + divD * uChoppiness * 0.35, 0.35);
 
@@ -731,14 +866,24 @@ void main() {
             : vec3(0.0);
         float sunSpec = pow(max(dot(normalize(refrDir), normalize(uSunDir)), 0.0), 42.0) * hasTransmission * (1.0 - uStorm * 0.92);
         float uwSun = mix(0.14, 1.0, smoothstep(-0.14, 0.24, uSunDir.y));
-        vec3 sunnyUwFog = vec3(0.022, 0.215, 0.295) * uwSun * (0.45 + 0.55 * uSunColor);
-        vec3 stormUwFog = vec3(0.009, 0.026, 0.036) + vec3(0.036, 0.068, 0.098) * uLightningFlash;
+        float uwDepth = max(uUwDepth, max(0.0, -view_position.y));
+        float deepT = clamp((uwDepth - 8.0) / 24.0, 0.0, 1.0);
+        float camDL = exp(-max(0.0, uwDepth - 8.0) * 0.042);
+        vec3 abyssCol = mix(vec3(0.012, 0.165, 0.268), vec3(0.001, 0.018, 0.072), deepT) * camDL;
+        vec3 horizonCol = mix(vec3(0.026, 0.275, 0.390), vec3(0.004, 0.056, 0.155), deepT) * camDL;
+        vec3 zenithCol = mix(vec3(0.088, 0.515, 0.640), vec3(0.018, 0.215, 0.365), deepT) * camDL;
+        vec3 sunnyUwFog = mix(
+            mix(abyssCol, horizonCol, smoothstep(-0.48, 0.08, -V.y)),
+            zenithCol,
+            smoothstep(0.08, 0.78, -V.y)
+        ) * uwSun * (0.45 + 0.55 * uSunColor);
+        vec3 stormUwFog = vec3(0.006, 0.018, 0.028) + vec3(0.028, 0.056, 0.084) * uLightningFlash;
         vec3 uwFog = mix(sunnyUwFog, stormUwFog, uStorm);
-        float shimmer = 0.86 + 0.14 * sin(vFlatXZ.x * 0.45 + uTime * 1.4) * cos(vFlatXZ.y * 0.38 - uTime * 1.1);
-        vec3 internalRefl = uwFog * (0.95 + 0.42 * shimmer) + uShallowColor * 0.24 * max(uSunDir.y, 0.0) * shimmer * (1.0 - uStorm * 0.85);
+        float shimmer = 0.92 + 0.08 * sin(vFlatXZ.x * 0.45 + uTime * 1.4) * cos(vFlatXZ.y * 0.38 - uTime * 1.1);
+        vec3 internalRefl = uwFog * shimmer + uShallowColor * 0.18 * max(uSunDir.y, 0.0) * shimmer * (1.0 - uStorm * 0.85);
         float F = 0.04 + 0.96 * pow(1.0 - cosTheta, 3.8);
         uwCol = mix(transmittedSky + uSunColor * sunSpec * 2.2, internalRefl, mix(1.0, F, hasTransmission));
-        float uwFogDens = mix(0.068, 0.145, uStorm);
+        float uwFogDens = mix(mix(0.036, 0.125, deepT), 0.195, uStorm);
         float fogFactor = 1.0 - exp(-dist * uwFogDens);
         uwCol = mix(uwCol, uwFog, clamp(fogFactor, 0.0, 1.0));
         if (uwMask >= 0.999) {
@@ -749,7 +894,7 @@ void main() {
 
     // --- Refracted seabed & submerged limbs with smooth low-freq normals & discontinuity rejection ---
     // Keep refraction gentle and clean so shallow limbs never duplicate ghost legs/arms or shred shoulders.
-    vec2 refrSlope = (dv0.xy + dv1.xy * 0.28) * uAmplitude * shoreSlopeDamp + vSurfSlope * 0.45;
+    vec2 refrSlope = (dv0.xy + dv1.xy * 0.28) * uAmplitude * shoreSlopeDamp + vSurfSlope * 0.45 + wakeSlope * 0.38;
     vec3 refrN = normalize(vec3(-refrSlope.x, 1.0, -refrSlope.y));
     float baseRefr = smoothstep(0.0, 0.22, opticalThickness) * 0.0020;
     float refractAmp = min(baseRefr + opticalThickness * 0.0024, 0.0062);
@@ -843,6 +988,8 @@ void main() {
     fresnel = clamp(fresnel, 0.02, 0.95);
 
     vec3 color = mix(refracted, reflected, fresnel) + specSun * (0.35 + 0.65 * fresnel);
+    // Subtle darkened glassy central slipstream right behind the hull, contrasting sharply against bright V-waves.
+    color *= 1.0 - wakeCalm * 0.20;
 
     // --- Crisp whitecap crests & organic rippling shoreline surf foam ---
     float jac = min(dv0.w, dv1.w) * 0.65 + (dv0.w + dv1.w) * 0.175;
@@ -910,75 +1057,6 @@ void main() {
     float breakup = texture2D(uFoamTex, vFlatXZ * 0.24 + vec2(uTime * 0.012, -uTime * 0.009)).a;
     float crestNoise = waterFbm(vFlatXZ * 0.65 - vec2(uTime * 0.02, uTime * 0.015));
     float crestFoam = crestFold * smoothstep(0.32, 0.76, crestNoise * (0.55 + 0.65 * breakup)) * 0.85;
-    // --- Jetski Kelvin inverted-V wake (clean straight diverging arms, never tracing the hull silhouette) ---
-    float jetskiFoam = 0.0;
-    float jSpeed = abs(uJetskiSpeed);
-    if (jSpeed > 0.45) {
-        float jDir = uJetskiSpeed >= 0.0 ? 1.0 : -1.0;
-        vec3 jFwd3 = normalize(uJetskiFwd3) * jDir;
-        vec3 jLeft3 = -normalize(uJetskiRight) * jDir;
-        vec3 jUp3 = normalize(uJetskiUp);
-
-        vec3 rel3 = vWorldPos - uJetskiPos3;
-        // Origin of the straight inverted-V near front shoulder where hull cuts water (+1.18 forward, -1.20 reverse).
-        float originOff = jDir > 0.0 ? 1.18 : 1.20;
-        float localFwd = dot(rel3, jFwd3);
-        float localLat = dot(rel3, jLeft3);
-        float localY = dot(rel3, jUp3);
-        float behindL = originOff - localFwd;
-
-        vec2 hFwd = normalize(uJetskiFwd + vec2(1e-6, 0.0)) * jDir;
-        vec2 hLeft = vec2(-hFwd.y, hFwd.x);
-        float transomDist = jDir > 0.0 ? 2.93 : 2.95; // Distance from originOff to stern transom (-1.75)
-        vec3 transomW = uJetskiPos3 - jFwd3 * (transomDist - originOff) - jUp3 * 0.08;
-        vec2 hRel = vWorldPos.xz - transomW.xz;
-        float behindH = transomDist - dot(hRel, hFwd);
-
-        // Seamlessly transition from 3D hull frame (shoulder -> stern) to water-surface XZ frame (diverging V-arms).
-        float aftBlend = smoothstep(2.40, 3.60, behindL);
-        float behind = mix(behindL, behindH, aftBlend);
-
-        if (behind > 0.0 && behind < 20.0) {
-            float spdNorm = clamp(jSpeed / 36.0, 0.0, 1.0);
-            float aftCurveDist = max(0.0, behind - transomDist);
-            float curveGain = mix(0.014, 0.008, uStorm);
-            float curveOffset = uJetskiSteer * jDir * aftCurveDist * aftCurveDist * curveGain;
-            float latH = dot(hRel, hLeft) - curveOffset;
-            float lat = mix(localLat, latH, aftBlend);
-            float absLat = abs(lat);
-
-            // Pure straight diverging inverted-V arms (starts outside front shoulder at 0.64m and widens steadily).
-            float spreadSlope = mix(0.21, 0.27, spdNorm);
-            float armCenter = 0.64 + behind * spreadSlope;
-            float armWidth = 0.068 + behind * 0.036;
-            float armDist = abs(absLat - armCenter);
-
-            // Only show hull-side start when hull actually touches water (fades out cleanly during crest jumps).
-            float hullContact = smoothstep(-0.42, -0.14, localY) * (1.0 - smoothstep(0.12, 0.28, localY));
-            float contactMask = mix(hullContact, 1.0, smoothstep(2.60, 3.30, behind));
-
-            // Multi-scale advected lacy foam breakup.
-            vec2 flowUv = vWorldPos.xz - hFwd * uTime * (1.2 + jSpeed * 0.045);
-            float warp = (waterFbm(flowUv * 2.0) - 0.5) * (0.055 + behind * 0.022);
-            float wMacro = waterFbm(flowUv * 2.3 + vec2(1.3, -0.7));
-            float wLace = waterNoise(flowUv * 9.0 + vec2(uTime * 0.42, -uTime * 0.34));
-            float wSpeck = waterNoise(flowUv * 22.0 - vec2(uTime * 0.30, uTime * 0.48));
-            float streak = exp(-pow((armDist + warp) / armWidth, 2.0));
-
-            float wakeLen = mix(6.0, 18.0, spdNorm);
-            float age = smoothstep(0.8, wakeLen, behind);
-            float texSig = wMacro * 0.44 + wLace * 0.36 + wSpeck * 0.28;
-            float thresh = mix(0.28, 0.84, age);
-            float foamBreak = smoothstep(thresh, thresh + 0.24, texSig);
-            float startFade = smoothstep(0.0, 0.72, behind);
-            float endFade = pow(1.0 - smoothstep(wakeLen * 0.20, wakeLen, behind), 1.24);
-
-            // Keep center channel completely clear inside the diverging V-arms.
-            float innerClear = smoothstep(armCenter - armWidth * 1.45, armCenter - armWidth * 0.45, absLat);
-            float spdFactor = smoothstep(0.45, 7.5, jSpeed);
-            jetskiFoam = clamp(streak * foamBreak * startFade * endFade * innerClear * contactMask * spdFactor * 0.76, 0.0, 0.64);
-        }
-    }
 
     float envFoam = clamp(max(max(swashLip, backwashLace), max(rollerFoam, stormFoam)) * surfPower, 0.0, mix(0.30, 0.78, windFactor));
     envFoam *= smoothstep(0.002, 0.024, thickness);

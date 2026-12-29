@@ -220,6 +220,7 @@ export const EQUIRECT_SKY_FS = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D uSkyViewLut;
+uniform vec3 view_position;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uSunIntensity;
@@ -267,10 +268,12 @@ varying float vLinearDepth;
 #endif
 
 uniform sampler2D uSkyViewLut;
+uniform vec3 view_position;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uSunIntensity;
 uniform float uUnderwaterBlend;
+uniform float uUwDepth;
 uniform float uStorm;
 uniform float uTime;
 uniform float uLightningFlash;
@@ -358,8 +361,18 @@ void main() {
 
     if (uUnderwaterBlend > 0.001) {
         float uwSun = mix(0.14, 1.0, smoothstep(-0.14, 0.24, sunD.y));
-        vec3 sunnyUwFog = vec3(0.022, 0.215, 0.295) * uwSun * (0.45 + 0.55 * uSunColor);
-        vec3 stormUwFog = vec3(0.009, 0.026, 0.036) + vec3(0.036, 0.068, 0.098) * uLightningFlash;
+        float uwDepth = max(uUwDepth, max(0.0, -view_position.y));
+        float deepT = clamp((uwDepth - 8.0) / 24.0, 0.0, 1.0);
+        float camDL = exp(-max(0.0, uwDepth - 8.0) * 0.042);
+        vec3 abyssCol = mix(vec3(0.012, 0.165, 0.268), vec3(0.001, 0.018, 0.072), deepT) * camDL;
+        vec3 horizonCol = mix(vec3(0.026, 0.275, 0.390), vec3(0.004, 0.056, 0.155), deepT) * camDL;
+        vec3 zenithCol = mix(vec3(0.088, 0.515, 0.640), vec3(0.018, 0.215, 0.365), deepT) * camDL;
+        vec3 sunnyUwFog = mix(
+            mix(abyssCol, horizonCol, smoothstep(-0.48, 0.08, dir.y)),
+            zenithCol,
+            smoothstep(0.08, 0.78, dir.y)
+        ) * uwSun * (0.45 + 0.55 * uSunColor);
+        vec3 stormUwFog = vec3(0.006, 0.018, 0.028) + vec3(0.028, 0.056, 0.084) * uLightningFlash;
         vec3 uwFog = mix(sunnyUwFog, stormUwFog, uStorm);
         // Perceptual HDR-safe fade so bright sky radiance matches ACES2-tonemapped underwater color without a top strip.
         float skyUw = 1.0 - pow(1.0 - clamp(uUnderwaterBlend, 0.0, 1.0), 4.0);

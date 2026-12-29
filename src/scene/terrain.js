@@ -102,13 +102,26 @@ export function sampleCoastHeight(x, z) {
     const sandDetail = (coastalFbm(x * 0.011, z * 0.013) - 0.48) * 2.1 * smoothstep(-3.0, 1.5, sandRaw)
                      + (1.0 - Math.abs(coastalFbm(x * 0.025 + 1.9, z * 0.028 - 0.8) * 2.0 - 1.0) - 0.5) * 0.85 * smoothstep(1.0, 4.5, sandRaw);
 
-    // Completely separate submerged rocky reef & sea-stack shoal far across the deep channel at (340, -78)
-    const rfx = (x - 340.0) / 56.0;
-    const rfz = (z + 78.0) / 42.0;
-    const reefShelf = 14.8 * Math.exp(-(rfx * rfx + rfz * rfz));
+    // Completely separate broad submerged rocky reef & sea-stack shoal far across the deep channel at (340, -78)
+    const rfx = (x - 340.0) / 92.0;
+    const rfz = (z + 78.0) / 68.0;
+    const rf2 = rfx * rfx + rfz * rfz;
+    const reefShelf = 14.8 * Math.exp(-rf2 * (0.42 + 0.22 * rf2));
+
+    // Undulating deep seabed highs & lows (crisp rolling mounds, ridges, and sunken valleys visible within dive sightline)
+    // keeping shore, lagoon, rocky reef shoal, and ±640m abyssal skirt boundary completely clean and seamless.
+    const outerBorderFade = 1.0 - smoothstep(420.0, 505.0, Math.hypot(x - 10.0, z - 40.0));
+    const reefProtect = 1.0 - smoothstep(0.25, 2.2, reefShelf);
+    const seabedMask = (1.0 - smoothstep(-12.0, -7.2, sandRaw)) * reefProtect * outerBorderFade;
+    const sbWarp = coastalFbm(x * 0.012, z * 0.013);
+    const macroBasin = (coastalFbm(x * 0.016 + 5.7, z * 0.017 - 3.2) - 0.56) * 8.4;
+    const ridgeWave = Math.sin(x * 0.036 + z * 0.024 + 2.4 * sbWarp - 3.9) * 2.4;
+    const medDunes = (coastalFbm(x * 0.056 - 2.1, z * 0.052 + 4.8) - 0.52) * 5.2;
+    const rawRelief = macroBasin + ridgeWave + medDunes;
+    const seabedRelief = (rawRelief - Math.max(0.0, rawRelief - 2.0) * 0.72) * seabedMask;
 
     const outerDrop = smoothstep(495.0, 640.0, Math.hypot(x - 10.0, z - 40.0)) * 16.0;
-    return sandRaw + sandDetail + reefShelf - outerDrop;
+    return sandRaw + sandDetail + seabedRelief + reefShelf - outerDrop;
 }
 
 export const TERRAIN_RES = 280;
@@ -233,6 +246,7 @@ uniform float uSunIntensity;
 uniform float uHaze;
 uniform float uSeaLevel;
 uniform float uUnderwaterBlend;
+uniform float uUwDepth;
 uniform float uStorm;
 uniform float uLightningFlash;
 uniform float uTime;
@@ -338,7 +352,14 @@ void main() {
     // Distant rocky reef shoal material blend (far across deep ocean channel from sandbar cay).
     vec3 rockRaw = toLinear(sampleTriplanarDual(uRockDiff, vWorldPos, blend, 0.14, 0.055, tileBreak));
     float reefZone = smoothstep(235.0, 295.0, vWorldPos.x) * smoothstep(20.0, -35.0, vWorldPos.z);
-    vec3 albedo = mix(sandCol, mix(rockRaw, vec3(0.32, 0.29, 0.25), 0.30), reefZone * 0.78);
+    // Subtle seabed ridge/slope sediment variation so undulating deep underwater mounds & valleys read clearly.
+    float deepFloorMask = 1.0 - smoothstep(-10.2, -6.8, h);
+    float deepSlopeSed = smoothstep(0.04, 0.24, slope) * deepFloorMask * (1.0 - reefZone);
+    vec3 deepSediment = mix(rockRaw * vec3(0.68, 0.72, 0.66), vec3(0.18, 0.24, 0.19), 0.42);
+    vec3 albedo = mix(sandCol, deepSediment, deepSlopeSed * 0.72);
+    float crestBright = smoothstep(-17.5, -10.5, h) * deepFloorMask * (1.0 - reefZone);
+    albedo *= 0.86 + crestBright * 0.34;
+    albedo = mix(albedo, mix(rockRaw, vec3(0.32, 0.29, 0.25), 0.30), reefZone * 0.78);
 
     // Organic wind-drift albedo toning (no periodic zebra stripes!).
     float drift = sandNoise(vWorldPos.xz * 0.09 + vec2(sandNoise(vWorldPos.xz * 0.03) * 2.5, 0.0));
@@ -427,12 +448,39 @@ void main() {
         color = mix(color, horizon, clamp(aerial * 0.92, 0.0, 1.0) * (1.0 - uUnderwaterBlend));
     }
     if (uUnderwaterBlend > 0.001) {
-        vec3 absorb = exp(-vec3(0.42, 0.13, 0.075) * min(dist, 40.0) * mix(0.24, 0.48, uStorm));
+        // Dancing animated sunlight caustic webs on the submerged coral sand floor.
+        float bedDepth = max(0.0, -h);
+        float uwDepth = max(uUwDepth, max(0.0, -view_position.y));
+        float depthLight = exp(-max(0.0, bedDepth - 8.0) * 0.045);
+        if (h < -0.10) {
+            vec2 cw = vec2(
+                sin(vWorldPos.z * 0.72 + uTime * 1.05) + cos(vWorldPos.x * 0.56 - uTime * 0.78),
+                cos(vWorldPos.x * 0.68 + uTime * 0.92) - sin(vWorldPos.z * 0.58 - uTime * 0.66)
+            ) * 0.52;
+            vec2 qA = vWorldPos.xz * 1.28 + cw + vec2(uTime * 0.36, -uTime * 0.24);
+            vec2 qB = mat2(0.80, -0.60, 0.60, 0.80) * (vWorldPos.xz * 1.66 - cw * 0.68) - vec2(uTime * 0.28, uTime * 0.32);
+            float wA = sin(qA.x + sin(qA.y * 0.92 + uTime * 0.62)) * cos(qA.y + cos(qA.x * 0.84 - uTime * 0.52));
+            float wB = sin(qB.x - cos(qB.y * 0.90 - uTime * 0.68)) * cos(qB.y + sin(qB.x * 0.80 + uTime * 0.56));
+            float cWeb = pow(clamp(1.0 - abs(wA + wB) * 0.76, 0.0, 1.0), 3.1);
+            float cFade = smoothstep(0.10, 0.85, bedDepth) * exp(-bedDepth * 0.052) * (1.0 - uStorm * 0.88) * sunVis;
+            color += vec3(0.50, 0.86, 1.0) * cWeb * cFade * 0.54;
+        }
+        color *= mix(1.0, depthLight, clamp(uUnderwaterBlend, 0.0, 1.0));
+        float deepT = clamp((uwDepth - 8.0) / 24.0, 0.0, 1.0);
+        vec3 absorb = exp(-vec3(0.24, 0.080, 0.030) * min(dist, 46.0) * mix(0.26 + 0.36 * deepT, 0.72, uStorm));
         float uwSun = mix(0.14, 1.0, smoothstep(-0.14, 0.24, L.y));
-        vec3 sunnyUwFog = vec3(0.022, 0.215, 0.295) * uwSun * (0.45 + 0.55 * uSunColor);
-        vec3 stormUwFog = vec3(0.009, 0.026, 0.036) + vec3(0.036, 0.068, 0.098) * uLightningFlash;
+        float camDL = exp(-max(0.0, uwDepth - 8.0) * 0.042);
+        vec3 abyssCol = mix(vec3(0.012, 0.165, 0.268), vec3(0.001, 0.018, 0.072), deepT) * camDL;
+        vec3 horizonCol = mix(vec3(0.026, 0.275, 0.390), vec3(0.004, 0.056, 0.155), deepT) * camDL;
+        vec3 zenithCol = mix(vec3(0.088, 0.515, 0.640), vec3(0.018, 0.215, 0.365), deepT) * camDL;
+        vec3 sunnyUwFog = mix(
+            mix(abyssCol, horizonCol, smoothstep(-0.48, 0.08, -V.y)),
+            zenithCol,
+            smoothstep(0.08, 0.78, -V.y)
+        ) * uwSun * (0.45 + 0.55 * uSunColor);
+        vec3 stormUwFog = vec3(0.006, 0.018, 0.028) + vec3(0.028, 0.056, 0.084) * uLightningFlash;
         vec3 uwFog = mix(sunnyUwFog, stormUwFog, uStorm);
-        float uwFactor = 1.0 - exp(-dist * mix(0.068, 0.145, uStorm));
+        float uwFactor = 1.0 - exp(-dist * mix(mix(0.036, 0.125, deepT), 0.195, uStorm));
         vec3 uwCol = mix(color * absorb, uwFog, clamp(uwFactor, 0.0, 1.0));
         color = mix(color, uwCol, uUnderwaterBlend);
     }
@@ -540,6 +588,7 @@ export async function createCoastalTerrain(app) {
     material.setParameter('uRockArm', rockArm);
     material.setParameter('uSeaLevel', 0.0);
     material.setParameter('uUnderwaterBlend', 0.0);
+    material.setParameter('uUwDepth', 0.0);
     material.setParameter('uStorm', 0.0);
     material.setParameter('uLightningFlash', 0.0);
     material.setParameter('uTime', 0.0);
@@ -548,9 +597,44 @@ export async function createCoastalTerrain(app) {
     }
 
     const meshInstance = new MeshInstance(mesh, material);
+    // Seamless outer abyssal seabed skirt (±640m -> ±2600m) prevents the straight square cutoff line
+    // separating light/dark ocean water when swimming past the detailed terrain grid boundary.
+    const H = half - 1.0;
+    const O = 2600.0;
+    const sy = -33.0;
+    const sPos = new Float32Array([
+        // North (-O..-H)
+        -O, sy, -O,  O, sy, -O,  -H, sy, -H,  H, sy, -H,
+        // South (H..O)
+        -H, sy,  H,  H, sy,  H,  -O, sy,  O,  O, sy,  O,
+        // West (-O..-H)
+        -O, sy, -H, -H, sy, -H,  -O, sy,  H, -H, sy,  H,
+        // East (H..O)
+         H, sy, -H,  O, sy, -H,   H, sy,  H,  O, sy,  H
+    ]);
+    const sNorm = new Float32Array([
+        0, 1, 0,  0, 1, 0,  0, 1, 0,  0, 1, 0,
+        0, 1, 0,  0, 1, 0,  0, 1, 0,  0, 1, 0,
+        0, 1, 0,  0, 1, 0,  0, 1, 0,  0, 1, 0,
+        0, 1, 0,  0, 1, 0,  0, 1, 0,  0, 1, 0
+    ]);
+    const sIdx = new Uint16Array([
+        0, 2, 1,  1, 2, 3,
+        4, 6, 5,  5, 6, 7,
+        8, 10, 9,  9, 10, 11,
+        12, 14, 13,  13, 14, 15
+    ]);
+    const skirtMesh = new Mesh(device);
+    skirtMesh.setPositions(sPos);
+    skirtMesh.setNormals(sNorm);
+    skirtMesh.setIndices(sIdx);
+    skirtMesh.update();
+    skirtMesh.aabb = new BoundingBox(new Vec3(0, sy, 0), new Vec3(O, 10, O));
+    const skirtMi = new MeshInstance(skirtMesh, material);
+
     const entity = new Entity('CoastalTerrain');
     entity.addComponent('render', {
-        meshInstances: [meshInstance],
+        meshInstances: [meshInstance, skirtMi],
         castShadows: false,
         receiveShadows: true
     });
@@ -565,8 +649,9 @@ export async function createCoastalTerrain(app) {
                 material.setParameter(`uPalmShadow${i}`, p ? [p.x, p.z, p.height, p.leanYaw] : [0, 0, 0, 0]);
             }
         },
-        setUnderwaterBlend(blend) {
+        setUnderwaterBlend(blend, uwDepth = 0.0) {
             material.setParameter('uUnderwaterBlend', Math.max(0.0, Math.min(1.0, blend)));
+            material.setParameter('uUwDepth', Math.max(0.0, uwDepth));
         },
         setStorm(intensity, lightningFlash = 0.0, time = 0.0) {
             material.setParameter('uStorm', Math.max(0.0, Math.min(1.0, intensity)));

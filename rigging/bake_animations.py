@@ -306,39 +306,39 @@ def sample_periodic_keys(keys, u):
 
 
 def sample_run(t):
-    """0.60s reference-matched athletic sprint: straight ~9 deg lean, full rear extension, high tuck, crisp 90 deg arms."""
+    """0.60s powerful athletic sprint (matched to reference): ~15 deg straight lean, tight core, triple extension, 90 deg arm drive."""
     p = 2.0 * math.pi * t
     s = math.sin(p)
     c = math.cos(p)
 
-    # Periodic leg cycle (right leg at u=t, left leg at u=t+0.5), tuned against reference side-view phases:
-    #   u=0.00: lead strike reach (hip -50, knee 28, flat-ish foot -12) | trail drive (hip +46, knee 20, foot +46)
-    #   u=0.25: mid-stance flat on ground under hip (hip -2, knee 16, foot 0) | swing heel high beside hip (knee 114)
-    #   u=0.87: peak high-knee drive tucked tight (hip -58, knee 104)
+    # Periodic leg cycle (right leg at u=t, left leg at u=t+0.5):
+    #   u=0.00: explosive reach/strike (hip -56, knee 34, dorsiflexed foot -10) | trail lockout (hip +48, knee 10)
+    #   u=0.25: strong mid-stance under hip (hip -2, knee 18, foot 0) | high heel recovery (knee 118)
+    #   u=0.88: peak high-knee power drive matching reference photo (hip -68, knee 104, dorsiflexed ankle)
     leg_keys = [
         # (u,    hip,  knee,  foot_w, toe_w)
-        (0.00,  -50.0,  28.0,  -12.0, -12.0),
-        (0.14,  -22.0,  24.0,    0.0,   0.0),
-        (0.25,   -2.0,  16.0,    0.0,   0.0),
-        (0.39,   30.0,  14.0,   28.0,   4.0),
-        (0.50,   46.0,  20.0,   46.0,  42.0),
-        (0.62,   28.0,  72.0,   52.0,  48.0),
-        (0.75,   -4.0, 114.0,   88.0,  86.0),
-        (0.87,  -58.0, 104.0,   26.0,  24.0),
+        (0.00,  -60.0,  44.0,   -8.0,  -8.0),
+        (0.14,  -22.0,  26.0,    0.0,   0.0),
+        (0.25,   -2.0,  18.0,    0.0,   0.0),
+        (0.38,   36.0,  10.0,   30.0,   4.0),
+        (0.50,   50.0,  10.0,   44.0,  32.0),
+        (0.62,   30.0,  78.0,   52.0,  46.0),
+        (0.75,   -6.0, 118.0,   84.0,  80.0),
+        (0.88,  -70.0, 106.0,   16.0,  14.0),
     ]
     # Periodic arm cycle (left arm at u=t opposite right leg, right arm at u=t+0.5):
-    #   u=0.00: compact front swing to chest (-30 deg, elbow 94 deg)
-    #   u=0.50: deep rear drive behind hip (+50 deg, elbow 74 deg)
+    #   u=0.00/0.88: crisp horizontal front drive (swing -24..-20, elbow 78 -> forearm ~-102 slightly upward)
+    #   u=0.38/0.50: powerful rear elbow piston (swing +48..+54, elbow 70..72 -> fist sits right at hip pocket!)
     arm_keys = [
         # (u,   swing, elbow)
-        (0.00,  -30.0,  94.0),
-        (0.14,  -14.0,  90.0),
-        (0.25,    8.0,  88.0),
-        (0.38,   38.0,  78.0),
-        (0.50,   50.0,  74.0),
-        (0.62,   36.0,  82.0),
-        (0.75,    4.0,  90.0),
-        (0.87,  -24.0,  98.0),
+        (0.00,  -24.0,  78.0),
+        (0.14,   -8.0,  82.0),
+        (0.25,   12.0,  84.0),
+        (0.38,   48.0,  72.0),
+        (0.50,   54.0,  70.0),
+        (0.62,   34.0,  78.0),
+        (0.75,    6.0,  86.0),
+        (0.88,  -20.0,  78.0),
     ]
 
     hip_r, knee_r, foot_wr, toe_wr = sample_periodic_keys(leg_keys, t)
@@ -355,17 +355,17 @@ def sample_run(t):
     up_add = 2.8
     leg_add = 5.8
 
-    # Straight, flat athletic torso leaned ~9 deg forward as a single line; level gaze ahead.
+    # Engaged, locked core (~15 deg straight sprint lean), minimal hip drop/sway, firm squared shoulders, level gaze.
     pm = {
-        'Hips':       [((0, 0, 1),  6.5 * c), ((0, 1, 0), 2.8 * s), ((1, 0, 0),  8.0)],
-        'Spine':      [((0, 0, 1),  2.0 * c), ((1, 0, 0),  8.5)],
-        'Spine1':     [((0, 0, 1), -1.5 * c), ((1, 0, 0),  9.0)],
-        'Spine2':     [((0, 0, 1), -4.0 * c), ((1, 0, 0),  9.5)],
-        'Chest':      [((0, 0, 1), -6.5 * c), ((1, 0, 0), 10.0)],
-        'Neck':       [((0, 0, 1), -2.0 * c), ((1, 0, 0),  3.0)],
-        'Head':       [((0, 0, 1),  0.0),     ((1, 0, 0),  0.0)],
-        'Clavicle_L': [((0, 1, 0),  4.0),     ((0, 0, 1), -6.5 * c)],
-        'Clavicle_R': [((0, 1, 0), -4.0),     ((0, 0, 1), -6.5 * c)],
+        'Hips':       [((0, 0, 1),  3.2 * c), ((0, 1, 0), 0.9 * s), ((1, 0, 0), 13.5)],
+        'Spine':      [((0, 0, 1),  0.8 * c), ((1, 0, 0), 14.5)],
+        'Spine1':     [((0, 0, 1), -0.8 * c), ((1, 0, 0), 15.0)],
+        'Spine2':     [((0, 0, 1), -2.2 * c), ((1, 0, 0), 15.5)],
+        'Chest':      [((0, 0, 1), -3.5 * c), ((1, 0, 0), 15.5)],
+        'Neck':       [((0, 0, 1), -1.0 * c), ((1, 0, 0),  4.5)],
+        'Head':       [((0, 0, 1),  0.0),     ((1, 0, 0),  0.5)],
+        'Clavicle_L': [((0, 1, 0),  3.0),     ((0, 0, 1), -3.5 * c)],
+        'Clavicle_R': [((0, 1, 0), -3.0),     ((0, 0, 1), -3.5 * c)],
 
         'UpLeg_R':      [((0, 0, 1),  yaw_up), ((0, 1, 0), -up_add),  ((1, 0, 0), hip_r)],
         'UpLegTwist_R': [((0, 0, 1),  yaw_ut), ((0, 1, 0), -up_add),  ((1, 0, 0), hip_r)],
@@ -379,10 +379,10 @@ def sample_run(t):
     }
     add_foot_and_toe(pm, 'R', toe_in, leg_add, hip_r + knee_r, foot_wr, toe_wr)
     add_foot_and_toe(pm, 'L', toe_in, leg_add, hip_l + knee_l, foot_wl, toe_wl)
-    add_arm_and_hand(pm, 'L', 80.0, swing_l, elbow_l, (30, 34, 38, 42), 20)
-    add_arm_and_hand(pm, 'R', 80.0, swing_r, elbow_r, (30, 34, 38, 42), 20)
-    # Firmly grounded soles across stance/push-off (u=0.14..0.34, 0.64..0.84) with crisp aerial peaks at u=0.0/0.5.
-    flight_keys = [(0.00, 0.044), (0.12, 0.000), (0.25, 0.000), (0.36, 0.000), (0.50, 0.044), (0.62, 0.000), (0.75, 0.000), (0.86, 0.000)]
+    add_arm_and_hand(pm, 'L', 82.5, swing_l, elbow_l, (38, 44, 48, 52), 24)
+    add_arm_and_hand(pm, 'R', 82.5, swing_r, elbow_r, (38, 44, 48, 52), 24)
+    # Grounded stance/push-off with crisp explosive aerial stride peaks around u=0.0/0.5.
+    flight_keys = [(0.00, 0.056), (0.12, 0.000), (0.25, 0.000), (0.36, 0.000), (0.50, 0.056), (0.62, 0.000), (0.75, 0.000), (0.86, 0.000)]
     [flight] = sample_periodic_keys(flight_keys, t)
     return pm, flight
 
@@ -1345,6 +1345,7 @@ def main():
         ('walk_back',  a_walk, [0, 8, 15, 22], (0.0,  3.1, -0.05), (0.0, 0.0, -0.15)),
         ('run',        a_run,  [0, 4, 7, 9, 13, 16], (3.4, -0.3, 0.04), (0.0, 0.0, -0.05)),
         ('run_front',  a_run,  [0, 4, 9, 16],        (0.0, -3.5, -0.05), (0.0, 0.0, -0.10)),
+        ('run_back',   a_run,  [0, 4, 9, 16],        (0.0,  3.5, -0.05), (0.0, 0.0, -0.10)),
         ('jump',       a_jump, [6, 15, 22],    (2.8, -1.5, 0.12), (0.0, 0.0, 0.0)),
         ('exh_side',   a_exh,  [38, 52, 68, 149], (2.8, -1.5, 0.05), (0.0, 0.0, -0.10)),
         ('exh_front',  a_exh,  [38, 52],          (0.0, -3.1, -0.05), (0.0, 0.0, -0.10)),
