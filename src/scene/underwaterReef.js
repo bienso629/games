@@ -3042,8 +3042,8 @@ export function createUnderwaterReef(app, cameraEntity) {
             mb.skipSubBase = false;
         };
 
-        // Rich coral, sponge, sea fan, anemone & swaying kelp encrustation across towering canyon cliffs & boulders
-        const stride = Math.max(1, Math.floor(wallAnchors.length / 960));
+        // Rich coral, sponge, sea fan, anemone & swaying kelp encrustation across colossal abyssal reef ridges
+        const stride = Math.max(1, Math.floor(wallAnchors.length / 1650));
         for (let i = 0; i < wallAnchors.length; i += stride) {
             const a = wallAnchors[i];
             const roll = rRng();

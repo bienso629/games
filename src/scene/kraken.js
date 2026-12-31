@@ -29,7 +29,9 @@ import {
  *   them violently down into the sea, exploding twin-sided white ocean spray plumes!
  */
 
-const DEFAULT_KRAKEN_POS = [-148.0, -210.0];
+export const DEFAULT_KRAKEN_POS = [-410.0, -680.0];
+const KRAKEN_DIVE_CYCLE_SEC = 36.0;
+const KRAKEN_DIVE_OFFSET_M = -29.2; // Submerges full +27.2m crown cleanly beneath waves (y <= -2.5m)
 const MODEL_URL = '/assets/models/octopus.glb';
 export const KRAKEN_SCALE = 2.85;
 export const BONES_PER_ARM = 14;
@@ -164,30 +166,48 @@ function smoothstep(e0, e1, x) {
     return t * t * (3.0 - 2.0 * t);
 }
 
+function smootherstep(e0, e1, x) {
+    const t = clamp01((x - e0) / (e1 - e0));
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
 /**
- * Precomputes Fritsch-Carlson monotone cubic Hermite tangents once at module load:
- * C1 continuous with non-zero velocity through every mid-swing keyframe (no stop-and-go braking!)
- * and zero overshoot across turning points.
+ * Precomputes a clamped C2 natural cubic spline (zero velocity & smooth acceleration across every
+ * keyframe knot) via Thomas tridiagonal solve — eliminates the C1 acceleration kinks and mid-air
+ * velocity stalls that made tentacle whips feel stiff.
  */
-function prepareHermiteCurve(pts) {
+function prepareSmoothSpline(pts) {
     const n = pts.length;
+    const h = new Array(n - 1);
     const d = new Array(n - 1);
     for (let i = 0; i < n - 1; i++) {
-        d[i] = (pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]);
+        h[i] = pts[i + 1][0] - pts[i][0];
+        d[i] = (pts[i + 1][1] - pts[i][1]) / h[i];
     }
-    const m = new Array(n);
-    m[0] = 0.0;
-    m[n - 1] = 0.0;
+    // Solve clamped spline system A * m = rhs with m[0] = m[n-1] = 0 for C2 continuity across all interior knots
+    const a = new Float64Array(n);
+    const b = new Float64Array(n);
+    const c = new Float64Array(n);
+    const rhs = new Float64Array(n);
+    b[0] = 1.0; rhs[0] = 0.0;
+    b[n - 1] = 1.0; rhs[n - 1] = 0.0;
     for (let i = 1; i < n - 1; i++) {
-        if (d[i - 1] * d[i] <= 0.0) {
-            m[i] = 0.0;
-        } else {
-            const h0 = pts[i][0] - pts[i - 1][0];
-            const h1 = pts[i + 1][0] - pts[i][0];
-            const w1 = 2.0 * h1 + h0;
-            const w2 = h1 + 2.0 * h0;
-            m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
-        }
+        a[i] = h[i];
+        b[i] = 2.0 * (h[i - 1] + h[i]);
+        c[i] = h[i - 1];
+        rhs[i] = 3.0 * (h[i] * d[i - 1] + h[i - 1] * d[i]);
+    }
+    // Forward elimination
+    for (let i = 1; i < n; i++) {
+        const w = a[i] / b[i - 1];
+        b[i] -= w * c[i - 1];
+        rhs[i] -= w * rhs[i - 1];
+    }
+    // Back substitution
+    const m = new Array(n);
+    m[n - 1] = rhs[n - 1] / b[n - 1];
+    for (let i = n - 2; i >= 0; i--) {
+        m[i] = (rhs[i] - c[i] * m[i + 1]) / b[i];
     }
     return { pts, m };
 }
@@ -211,37 +231,38 @@ function evalHermiteCurve(t, curve) {
          + (u3 - u2) * h * m[i + 1];
 }
 
-const SLAM_BASE_CURVE = prepareHermiteCurve([
-    [0.00,  0.0], [0.65, 31.0], [1.30, 39.0], [1.95, 36.0],
-    [2.48, 24.0], [2.88,  8.0], [3.40,  1.0], [3.72,  0.0]
+// Smooth stall-free C2 whip-slam arcs (zero mid-air braking zig-zags!)
+const SLAM_BASE_CURVE = prepareSmoothSpline([
+    [0.00,  0.0], [0.65, 31.0], [1.32, 39.5], [1.96, 35.5],
+    [2.48, 22.5], [2.88,  7.0], [3.38,  1.0], [3.70,  0.0]
 ]);
-const SLAM_ARCH_CURVE = prepareHermiteCurve([
-    [0.00,   0.0], [0.60, -18.0], [1.25,  -4.0], [1.85, -10.0],
-    [2.38, -14.0], [2.82, -20.0], [3.38,  -3.0], [3.72,   0.0]
+const SLAM_ARCH_CURVE = prepareSmoothSpline([
+    [0.00,   0.0], [0.65, -16.0], [1.35,  -4.0], [1.95, -11.0],
+    [2.48, -17.0], [2.86, -20.5], [3.36,  -3.5], [3.70,   0.0]
 ]);
-const SLAM_COIL_CURVE = prepareHermiteCurve([
-    [0.00,   0.0], [0.55, -20.0], [1.20, -34.0], [1.75, -22.0],
-    [2.25, -42.0], [2.80, -24.0], [3.38,  -4.0], [3.72,   0.0]
+const SLAM_COIL_CURVE = prepareSmoothSpline([
+    [0.00,   0.0], [0.60, -24.0], [1.45, -14.0], [2.25, -39.0],
+    [2.82, -25.0], [3.36,  -4.0], [3.70,   0.0]
 ]);
 
 export function evalSlamJointDeg(elapsed, jointIdx, nJoints = BONES_PER_ARM) {
     if (elapsed < 0.0 || elapsed >= SLAM_DURATION) return 0.0;
     const f = nJoints > 1 ? jointIdx / (nJoints - 1) : 0.0;
 
-    // 3 smooth anatomical zones along the 14-bone chain:
-    //   baseW lifts the giant arm high ABOVE the head (~31-33m) while leaning clear of the skull
-    //   archW & coilW drive an expressive overhead curve and uncoiling rainbow whip down into the sea
-    const rootEase = 0.56 + 0.44 * smoothstep(0.0, 0.14, f);
-    const baseW = smoothstep(0.52, 0.04, f) * rootEase;
-    const archW = Math.exp(-Math.pow((f - 0.46) / 0.22, 2.0));
-    const coilW = smoothstep(0.44, 0.88, f);
+    // 3 smooth C2 anatomical zones along the 14-bone chain:
+    //   baseW lifts the giant arm high above the head while leaning clear of the skull
+    //   archW & coilW drive one fluid overhead arch and uncoiling rainbow whip down into the sea
+    const rootEase = 0.56 + 0.44 * smootherstep(0.0, 0.16, f);
+    const baseW = smootherstep(0.54, 0.04, f) * rootEase;
+    const archW = Math.exp(-Math.pow((f - 0.46) / 0.24, 2.0));
+    const coilW = smootherstep(0.42, 0.90, f);
 
-    // Pronounced whip lag (0.26s base -> tip): shoulder leads, mid billows, tip whips overhead last!
-    const tl = Math.max(0.0, elapsed - f * 0.26);
+    // Fluid whip lag (0.28s base -> tip) so shoulder leads, mid billows, tip follows seamlessly
+    const tl = Math.max(0.0, elapsed - f * 0.28);
 
-    // Flowing traveling airborne S-wave that visibly curls & whips through the storm sky before crashing!
-    const airEnv = smoothstep(0.28, 0.82, elapsed) * (1.0 - smoothstep(2.25, 2.75, elapsed));
-    const airWave = Math.sin(elapsed * 4.4 - f * 6.5) * 14.5 * airEnv * smoothstep(0.18, 0.72, f);
+    // Flowing traveling airborne S-wave timed with tl so base-to-tip waves never fight the whip lag
+    const airEnv = smootherstep(0.24, 0.88, elapsed) * (1.0 - smootherstep(2.20, 2.78, elapsed));
+    const airWave = Math.sin(tl * 3.8 - f * 4.4) * 10.5 * airEnv * smootherstep(0.18, 0.74, f);
     return baseW * evalHermiteCurve(tl, SLAM_BASE_CURVE)
          + archW * evalHermiteCurve(tl, SLAM_ARCH_CURVE)
          + coilW * evalHermiteCurve(tl, SLAM_COIL_CURVE)
@@ -251,60 +272,79 @@ export function evalSlamJointDeg(elapsed, jointIdx, nJoints = BONES_PER_ARM) {
 // Independent organic motion profiles per arm for normal underwater swimming/undulating
 // (desynchronized traveling S-waves + continuous curl/uncurl breathing inspired by Normal_movement_of_an_octopus).
 const ARM_IDLE_PROFILES = [
-    { p1: 0.00, p2: 1.30, pc: 0.40, sYaw: 0.96, sPit: 0.82, sCurl: 0.52, sTwi: 0.94, biasYaw:  1.0, curlAmp: 19.0, pitchBias: -1.0 },
-    { p1: 2.15, p2: 0.65, pc: 3.10, sYaw: 1.08, sPit: 0.91, sCurl: 0.46, sTwi: 1.05, biasYaw: -1.0, curlAmp: 20.0, pitchBias: -0.8 },
-    { p1: 1.42, p2: 4.10, pc: 1.85, sYaw: 0.88, sPit: 0.76, sCurl: 0.58, sTwi: 0.86, biasYaw:  1.0, curlAmp: 21.0, pitchBias: -0.8 },
-    { p1: 4.05, p2: 2.75, pc: 5.05, sYaw: 1.12, sPit: 0.86, sCurl: 0.49, sTwi: 1.10, biasYaw: -1.0, curlAmp: 21.0, pitchBias: -0.8 },
-    { p1: 2.95, p2: 5.20, pc: 0.95, sYaw: 0.92, sPit: 0.94, sCurl: 0.43, sTwi: 0.92, biasYaw:  1.0, curlAmp: 19.5, pitchBias: -1.0 },
-    { p1: 5.30, p2: 1.80, pc: 4.20, sYaw: 1.04, sPit: 0.79, sCurl: 0.55, sTwi: 1.02, biasYaw: -1.0, curlAmp: 20.0, pitchBias: -1.0 },
-    { p1: 0.85, p2: 3.45, pc: 2.40, sYaw: 0.84, sPit: 0.72, sCurl: 0.41, sTwi: 0.88, biasYaw:  1.0, curlAmp: 17.5, pitchBias: -4.2 },
-    { p1: 3.60, p2: 0.20, pc: 5.75, sYaw: 1.00, sPit: 0.88, sCurl: 0.47, sTwi: 0.98, biasYaw: -1.0, curlAmp: 17.5, pitchBias: -5.2 }
+    { p1: 0.00, p2: 1.30, pc: 0.40, sYaw: 0.88, sPit: 0.76, sCurl: 0.48, sTwi: 0.84, biasYaw:  1.0, curlAmp: 19.0, pitchBias: -1.0 },
+    { p1: 2.15, p2: 0.65, pc: 3.10, sYaw: 0.98, sPit: 0.84, sCurl: 0.43, sTwi: 0.94, biasYaw: -1.0, curlAmp: 20.0, pitchBias: -0.8 },
+    { p1: 1.42, p2: 4.10, pc: 1.85, sYaw: 0.82, sPit: 0.71, sCurl: 0.53, sTwi: 0.78, biasYaw:  1.0, curlAmp: 21.0, pitchBias: -0.8 },
+    { p1: 4.05, p2: 2.75, pc: 5.05, sYaw: 1.02, sPit: 0.80, sCurl: 0.46, sTwi: 0.98, biasYaw: -1.0, curlAmp: 21.0, pitchBias: -0.8 },
+    { p1: 2.95, p2: 5.20, pc: 0.95, sYaw: 0.86, sPit: 0.86, sCurl: 0.40, sTwi: 0.82, biasYaw:  1.0, curlAmp: 19.5, pitchBias: -1.0 },
+    { p1: 5.30, p2: 1.80, pc: 4.20, sYaw: 0.96, sPit: 0.74, sCurl: 0.50, sTwi: 0.92, biasYaw: -1.0, curlAmp: 20.0, pitchBias: -1.0 },
+    { p1: 0.85, p2: 3.45, pc: 2.40, sYaw: 0.78, sPit: 0.68, sCurl: 0.39, sTwi: 0.80, biasYaw:  1.0, curlAmp: 17.5, pitchBias: -4.2 },
+    { p1: 3.60, p2: 0.20, pc: 5.75, sYaw: 0.92, sPit: 0.82, sCurl: 0.44, sTwi: 0.88, biasYaw: -1.0, curlAmp: 17.5, pitchBias: -5.2 }
 ];
 
 /**
  * Computes normal underwater idle motion (degrees) for one bone of one arm:
- * - Desynchronized dual traveling lateral S-waves flowing from shoulder to whip tip
+ * - Low-frequency C-infinity traveling lateral S-waves flowing smoothly from shoulder to whip tip
  * - Gentle vertical arch breathing keeping all 8 arms gracefully submerged
  * - Continuous slow tip curl <-> uncurl cycle (tight spiral <-> open sweeping whip)
- * - Subtle flesh roll/twist so suckers playfully turn in and out of view
+ * - Subtle flesh roll/twist so suckers turn in and out of view without jitter
  */
 export function evalIdleArmJoint(armIdx, jointIdx, nJoints, time) {
     const pr = ARM_IDLE_PROFILES[armIdx % ARM_IDLE_PROFILES.length];
     const f = nJoints > 1 ? jointIdx / (nJoints - 1) : 0.0;
-    const rootEase = 0.24 + 0.76 * smoothstep(0.0, 0.22, f);
-    const midBell = Math.exp(-Math.pow((f - 0.50) / 0.30, 2.0));
-    const tipEnv = smoothstep(0.32, 0.82, f);
-    const flowEnv = (0.30 + 0.70 * Math.pow(f, 0.72)) * rootEase;
+    const rootEase = 0.24 + 0.76 * smootherstep(0.0, 0.24, f);
+    const midBell = Math.exp(-Math.pow((f - 0.50) / 0.32, 2.0));
+    const tipEnv = smootherstep(0.32, 0.84, f);
+    const flowEnv = (0.30 + 0.70 * Math.pow(f, 0.76)) * rootEase;
 
-    const yawWave1 = Math.sin(time * pr.sYaw - f * 5.2 + pr.p1) * 9.5;
-    const yawWave2 = Math.sin(time * (pr.sYaw * 1.63) - f * 8.4 + pr.p2) * 3.8;
-    const yawDrift = Math.sin(time * (pr.sCurl * 0.65) + pr.pc) * 3.6 * pr.biasYaw * midBell;
+    const yawWave1 = Math.sin(time * pr.sYaw - f * 4.0 + pr.p1) * 9.8;
+    const yawWave2 = Math.sin(time * (pr.sYaw * 1.38) - f * 5.6 + pr.p2) * 2.6;
+    const yawDrift = Math.sin(time * (pr.sCurl * 0.62) + pr.pc) * 3.8 * pr.biasYaw * midBell;
     const yawDeg = (yawWave1 + yawWave2) * flowEnv + yawDrift;
 
-    const archWave = Math.sin(time * pr.sPit - f * 4.6 + pr.p2) * (5.6 * midBell + 2.4 * rootEase);
-    const ripple = Math.cos(time * (pr.sPit * 1.72) - f * 7.8 + pr.p1) * 3.0 * flowEnv;
-    const curlPhase = 0.5 + 0.5 * Math.sin(time * pr.sCurl - f * 2.2 + pr.pc);
+    const archWave = Math.sin(time * pr.sPit - f * 3.8 + pr.p2) * (5.8 * midBell + 2.4 * rootEase);
+    const ripple = Math.cos(time * (pr.sPit * 1.42) - f * 5.4 + pr.p1) * 2.0 * flowEnv;
+    const curlPhase = 0.5 + 0.5 * Math.sin(time * pr.sCurl - f * 2.0 + pr.pc);
     const curlDeg = (3.5 - curlPhase * (3.5 + pr.curlAmp)) * tipEnv;
     const pitchDeg = archWave + ripple + curlDeg + pr.pitchBias * rootEase;
 
     const twistDeg = (
-        Math.sin(time * pr.sTwi - f * 4.2 + pr.p1 * 1.3) * 6.8 +
-        Math.cos(time * (pr.sTwi * 0.62) + pr.pc) * 3.4
-    ) * (0.20 + 0.80 * smoothstep(0.08, 0.72, f));
+        Math.sin(time * pr.sTwi - f * 3.4 + pr.p1 * 1.3) * 6.4 +
+        Math.cos(time * (pr.sTwi * 0.58) + pr.pc) * 3.0
+    ) * (0.20 + 0.80 * smootherstep(0.08, 0.74, f));
 
     return { yawDeg, pitchDeg, twistDeg };
 }
 
-/** Smooth slow swimming cruise around offshore home position while keeping face oriented toward shore/storm view. */
+/**
+ * Wide far-offshore figure-8 patrol + smooth C2 dive-and-resurface cycle:
+ * - Cruises far beyond the lagoon across 220m x 88m of deep open sea.
+ * - Periodically dips its colossal head cleanly beneath the waves (yOffset = -29.2m) to swim underwater,
+ *   then breaches smoothly back up to the storm surface.
+ */
 export function evalKrakenSwimState(homeX, homeZ, baseYawRad, time) {
-    const x = homeX + Math.sin(time * 0.085) * 26.0;
-    const z = homeZ + Math.sin(time * 0.17) * 8.5;
-    const dx = Math.cos(time * 0.085) * 26.0 * 0.085;
-    const dz = Math.cos(time * 0.17) * 8.5 * 0.17;
-    const yawRad = baseYawRad + Math.sin(time * 0.085) * 0.36;
-    const rollDeg = Math.cos(time * 0.085) * 3.2 + Math.cos(time * 0.58) * 1.8;
-    const pitchDeg = 3.0 + Math.sin(time * 0.72) * 2.0;
-    return { x, z, dx, dz, yawRad, yawDeg: (yawRad * 180.0) / Math.PI, rollDeg, pitchDeg };
+    const x = homeX + Math.sin(time * 0.055) * 110.0;
+    const z = homeZ + Math.sin(time * 0.11) * 44.0;
+    const dx = Math.cos(time * 0.055) * 110.0 * 0.055;
+    const dz = Math.cos(time * 0.11) * 44.0 * 0.11;
+    const travelYaw = Math.atan2(dx, dz);
+    // Blend smoothly toward travel direction while cruising offshore so swims look purposeful
+    const yawRad = travelYaw * 0.65 + (baseYawRad + Math.sin(time * 0.055) * 0.42) * 0.35;
+
+    const cycleT = ((time % KRAKEN_DIVE_CYCLE_SEC) + KRAKEN_DIVE_CYCLE_SEC) % KRAKEN_DIVE_CYCLE_SEC;
+    const diveIn = smootherstep(15.0, 20.0, cycleT);
+    const diveOut = smootherstep(28.0, 33.0, cycleT);
+    const diveT = clamp01(diveIn * (1.0 - diveOut));
+    const yOffset = KRAKEN_DIVE_OFFSET_M * diveT;
+
+    // Gentle nose-down pitch while plunging & nose-up while breaching back out
+    const plunging = Math.sin(Math.PI * clamp01((cycleT - 15.0) / 5.0));
+    const breaching = Math.sin(Math.PI * clamp01((cycleT - 28.0) / 5.0));
+    const divePitchDeg = plunging * 16.0 - breaching * 13.0;
+
+    const rollDeg = Math.cos(time * 0.055) * 4.2 + Math.cos(time * 0.58) * 1.8;
+    const pitchDeg = 3.0 + Math.sin(time * 0.72) * 2.0 + divePitchDeg;
+    return { x, z, dx, dz, yawRad, yawDeg: (yawRad * 180.0) / Math.PI, rollDeg, pitchDeg, diveT, yOffset };
 }
 
 /** Interpolates scaled octopus.glb arm spine point in Kraken-local coordinates (meters). */
@@ -493,7 +533,7 @@ function createSplashSystem(app, root) {
     mesh.primitive[0].base = 0;
     mesh.primitive[0].count = 0;
     mesh.primitive[0].indexed = false;
-    mesh.aabb = new BoundingBox(new Vec3(-148, 12, -210), new Vec3(140, 60, 140));
+    mesh.aabb = new BoundingBox(new Vec3(DEFAULT_KRAKEN_POS[0], 12, DEFAULT_KRAKEN_POS[1]), new Vec3(180, 60, 180));
 
     const mat = new ShaderMaterial({
         uniqueName: 'KrakenSlamSplash_v4',
@@ -863,12 +903,33 @@ export function createKraken(app, options = {}) {
         { armIdx: 3, elapsed: -1.0, nextAt: 6.2, splashed: false, dripAccum: 0.0 }
     ];
     const slamCandidates = [2, 3, 4, 5];
-    let lastTime = 0.0;
+    let lastTime = -1.0;
     let curX = homeX;
     let curZ = homeZ;
     let curYawRad = baseYawRad;
     let activeY = -30.0;
+    let activeDiveT = 0.0;
     let activeStorm = 0.0;
+
+    // Preallocated critically damped 2nd-order angular spring state (8 x 14 bones, zero GC)
+    // so every joint exhibits continuous position, velocity, AND acceleration with hydrodynamic lag!
+    const SPRING_COUNT = ARM_SPECS.length * BONES_PER_ARM;
+    const sprYaw = new Float32Array(SPRING_COUNT);
+    const sprYawV = new Float32Array(SPRING_COUNT);
+    const sprPit = new Float32Array(SPRING_COUNT);
+    const sprPitV = new Float32Array(SPRING_COUNT);
+    const sprTwi = new Float32Array(SPRING_COUNT);
+    const sprTwiV = new Float32Array(SPRING_COUNT);
+    let springsInitialized = false;
+
+    const stepCritSpring = (cur, vel, target, omega, dt) => {
+        const exp = Math.exp(-omega * dt);
+        const diff = cur - target;
+        const temp = (vel + omega * diff) * dt;
+        const nextVel = (vel - omega * temp) * exp;
+        const nextPos = target + (diff + temp) * exp;
+        return [nextPos, nextVel];
+    };
 
     // Reusable scratch objects (zero per-frame allocations!)
     const tmpLiftLocal = new Vec3();
@@ -930,6 +991,8 @@ export function createKraken(app, options = {}) {
         armCount: ARM_SPECS.length,
         position: [homeX, homeZ],
         get currentPosition() { return [curX, curZ]; },
+        get currentDepth() { return activeY; },
+        get diveBlend() { return activeDiveT; },
         headingYaw: baseYawRad,
         isLoaded: () => loaded,
         getBoneCount: () => (armChains ? armChains.reduce((acc, c) => acc + c.length, 0) : 0),
@@ -938,10 +1001,12 @@ export function createKraken(app, options = {}) {
         triggerSlam,
         getObstaclesNear,
         update(stormIntensity, time, lightningFlash = 0.0, _strikeDir = [0.25, 0.65, -0.72], _sunDir = [0.3, 0.2, 0.8], uwBlend = 0.0) {
-            const dt = Math.min(0.08, Math.max(0.001, time - lastTime));
+            const rawDt = lastTime < 0.0 ? 0.016 : (time - lastTime);
+            const dt = rawDt <= 0.0 ? 0.0 : Math.min(0.05, rawDt);
             lastTime = time;
 
-            const visible = stormIntensity > 0.08 && uwBlend < 0.96;
+            // Keep Kraken rendered even when the player dives underwater so both can meet beneath the waves!
+            const visible = stormIntensity > 0.08;
             root.enabled = visible;
             activeStorm = stormIntensity;
             if (!visible) return;
@@ -949,14 +1014,16 @@ export function createKraken(app, options = {}) {
             const riseT = smoothstep(0.10, 0.72, stormIntensity);
             const heave = Math.sin(time * 0.95) * 0.68 + Math.cos(time * 1.55) * 0.28;
 
-            // Only the colossal head & eyes break the foaming waves (activeY ~ -0.6m at full storm);
-            // oral hub & 8 tentacles stay submerged wriggling right below the ocean surface!
-            activeY = -30.0 + riseT * 29.4 + heave * riseT;
-
             const swim = evalKrakenSwimState(homeX, homeZ, baseYawRad, time);
             curX = swim.x;
             curZ = swim.z;
             curYawRad = swim.yawRad;
+            activeDiveT = swim.diveT;
+            const surfaceFactor = 1.0 - smootherstep(0.16, 0.58, activeDiveT);
+
+            // Surface cruise keeps head & eyes above foaming storm waves (activeY ~ -0.6m);
+            // Dive phase plunges cleanly underwater (yOffset ~ -29.2m) so the entire octopus swims below sea level!
+            activeY = -30.0 + riseT * (29.4 + swim.yOffset) + heave * riseT * (0.45 + 0.55 * surfaceFactor);
 
             const breath = Math.sin(time * 1.45) * 0.55 + Math.sin(time * 2.75) * 0.16;
             const sx = KRAKEN_SCALE * (1.0 + breath * 0.028);
@@ -966,7 +1033,7 @@ export function createKraken(app, options = {}) {
             modelPivot.setLocalEulerAngles(swim.pitchDeg, swim.yawDeg, swim.rollDeg);
             modelPivot.setLocalScale(sx, syS, sx);
 
-            // Advance periodic enraged slam slots
+            // Advance periodic enraged slam slots only while near the ocean surface
             for (const slot of slamSlots) {
                 if (slot.elapsed >= 0.0) {
                     slot.elapsed += dt;
@@ -975,7 +1042,7 @@ export function createKraken(app, options = {}) {
                         slot.splashed = false;
                         slot.nextAt = time + 4.8 + Math.random() * 2.8;
                     }
-                } else if (riseT > 0.85 && time >= slot.nextAt) {
+                } else if (riseT > 0.85 && activeDiveT < 0.12 && time >= slot.nextAt) {
                     const pick = slamCandidates[Math.floor(Math.random() * slamCandidates.length)];
                     const other = slamSlots[0] === slot ? slamSlots[1] : slamSlots[0];
                     slot.armIdx = (other.elapsed >= 0.0 && other.armIdx === pick)
@@ -1006,24 +1073,47 @@ export function createKraken(app, options = {}) {
                         if (s.elapsed >= 0.0 && s.armIdx === i) { activeSlot = s; break; }
                     }
                     const idleBlend = activeSlot
-                        ? 1.0 - smoothstep(0.0, 0.42, activeSlot.elapsed) * (1.0 - smoothstep(SLAM_DURATION - 0.52, SLAM_DURATION, activeSlot.elapsed))
+                        ? 1.0 - smootherstep(0.0, 0.62, activeSlot.elapsed) * (1.0 - smootherstep(SLAM_DURATION - 0.80, SLAM_DURATION, activeSlot.elapsed))
                         : 1.0;
 
                     if (chain.length > 0) {
                         // Read Root world rotation ONCE per arm and propagate quaternions purely in JS
                         // (eliminates 104 redundant world-transform dirty flushes inside the 112-bone loop!).
-                        qParent.copy(chain[0].parent.getRotation());
+                        qParent.copy(chain[0].parent.getRotation()).normalize();
                         modelRot.transformVector(tmpDirLocal, tmpSideWorld);
                     }
 
+                    const armBaseIdx = i * BONES_PER_ARM;
                     for (let j = 0; j < chain.length; j++) {
                         const b = chain[j];
                         const idle = evalIdleArmJoint(i, j, chain.length, time);
                         const slamPitch = activeSlot ? evalSlamJointDeg(activeSlot.elapsed, j, chain.length) : 0.0;
                         // Keep subtle lateral life during slams while smoothly handing vertical arch/coil to evalSlamJointDeg
-                        const yawAmt = idle.yawDeg * (0.28 + 0.72 * idleBlend);
-                        const pitchAmt = idle.pitchDeg * idleBlend + slamPitch;
-                        const twistAmt = idle.twistDeg * (0.35 + 0.65 * idleBlend);
+                        const tgtYaw = idle.yawDeg * (0.28 + 0.72 * idleBlend);
+                        const tgtPit = idle.pitchDeg * idleBlend + slamPitch;
+                        const tgtTwi = idle.twistDeg * (0.35 + 0.65 * idleBlend);
+
+                        // Critically damped hydrodynamic spring per bone: heavy base leads, whip tips glide behind!
+                        const sIdx = armBaseIdx + j;
+                        const f = chain.length > 1 ? j / (chain.length - 1) : 0.0;
+                        const omega = activeSlot ? (16.5 - f * 5.2) : (12.8 - f * 4.8);
+                        let yawAmt, pitchAmt, twistAmt;
+                        if (!springsInitialized) {
+                            sprYaw[sIdx] = yawAmt = tgtYaw; sprYawV[sIdx] = 0.0;
+                            sprPit[sIdx] = pitchAmt = tgtPit; sprPitV[sIdx] = 0.0;
+                            sprTwi[sIdx] = twistAmt = tgtTwi; sprTwiV[sIdx] = 0.0;
+                        } else if (dt > 0.0) {
+                            [sprYaw[sIdx], sprYawV[sIdx]] = stepCritSpring(sprYaw[sIdx], sprYawV[sIdx], tgtYaw, omega, dt);
+                            [sprPit[sIdx], sprPitV[sIdx]] = stepCritSpring(sprPit[sIdx], sprPitV[sIdx], tgtPit, omega, dt);
+                            [sprTwi[sIdx], sprTwiV[sIdx]] = stepCritSpring(sprTwi[sIdx], sprTwiV[sIdx], tgtTwi, omega, dt);
+                            yawAmt = sprYaw[sIdx];
+                            pitchAmt = sprPit[sIdx];
+                            twistAmt = sprTwi[sIdx];
+                        } else {
+                            yawAmt = sprYaw[sIdx];
+                            pitchAmt = sprPit[sIdx];
+                            twistAmt = sprTwi[sIdx];
+                        }
 
                         qYaw.setFromAxisAngle(tmpYawWorld, yawAmt);
                         qLift.setFromAxisAngle(tmpLiftWorld, pitchAmt);
@@ -1031,9 +1121,9 @@ export function createKraken(app, options = {}) {
                         qDelta.mul2(qLift, qYaw);
                         qDelta.mul(qTwist);
                         qTmp.mul2(qParent, b.qRest);
-                        qOut.mul2(qDelta, qTmp);
+                        qOut.mul2(qDelta, qTmp).normalize();
                         qParentInv.copy(qParent).invert();
-                        qLocal.mul2(qParentInv, qOut);
+                        qLocal.mul2(qParentInv, qOut).normalize();
                         b.entity.setLocalRotation(qLocal);
                         qParent.copy(qOut);
                     }
@@ -1054,7 +1144,7 @@ export function createKraken(app, options = {}) {
                     }
 
                     // Trigger glistening radial silver crown splash right where the whipping arm crashes into the sea (~2.68s)!
-                    if (activeSlot && !activeSlot.splashed && activeSlot.elapsed >= 2.68) {
+                    if (surfaceFactor > 0.45 && activeSlot && !activeSlot.splashed && activeSlot.elapsed >= 2.68) {
                         activeSlot.splashed = true;
                         let hitX = null;
                         let hitZ = null;
@@ -1083,6 +1173,7 @@ export function createKraken(app, options = {}) {
                         }
                     }
                 }
+                springsInitialized = true;
             }
 
             const flash = clamp01(lightningFlash);
@@ -1096,11 +1187,13 @@ export function createKraken(app, options = {}) {
 
             foamMat.setParameter('uKrakenPos', [curX, 0.0, curZ]);
             foamMat.setParameter('uTime', time);
-            foamMat.setParameter('uOpacity', riseT * (1.0 - uwBlend));
+            foamMat.setParameter('uOpacity', riseT * surfaceFactor * (1.0 - uwBlend));
             foamMat.setParameter('uLightningFlash', flash);
 
             const camEnt = app.systems?.camera?.cameras?.[0]?.entity ?? app.root.findByName('Camera');
-            splash.update(dt, flash, camEnt);
+            if (surfaceFactor > 0.05 || splash.getActiveCount() > 0) {
+                splash.update(dt, flash, camEnt);
+            }
         },
         destroy() {
             destroyed = true;

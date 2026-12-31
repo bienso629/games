@@ -102,20 +102,20 @@ export function sampleCoastHeight(x, z) {
     const sandDetail = (coastalFbm(x * 0.011, z * 0.013) - 0.48) * 2.1 * smoothstep(-3.0, 1.5, sandRaw)
                      + (1.0 - Math.abs(coastalFbm(x * 0.025 + 1.9, z * 0.028 - 0.8) * 2.0 - 1.0) - 0.5) * 0.85 * smoothstep(1.0, 4.5, sandRaw);
 
-    // Massive sprawling DEEP rocky reef canyon & sea-stack labyrinth centered at (390, -78),
-    // spanning ~270m x 260m down to -13m..-24m with deep winding swim-through fissures and drop-offs.
-    const rfx = (x - 390.0) / 148.0;
-    const rfz = (z + 78.0) / 132.0;
+    // Colossal ABYSSAL rocky reef canyon & ridge system centered at (390, -78),
+    // plunging down to -46m..-66m with sweeping deep ocean trenches and towering submerged walls.
+    const rfx = (x - 390.0) / 176.0;
+    const rfz = (z + 78.0) / 158.0;
     const rf2 = rfx * rfx + rfz * rfz;
     const reefWarp = (coastalFbm(x * 0.017 + 3.1, z * 0.017 - 2.4) - 0.5) * 0.45;
-    let reefShelf = 3.8 * Math.exp(-Math.max(0.0, rf2 + reefWarp * 0.24) * (0.68 + 0.30 * rf2));
-    // Carve dramatic deep narrow canyon troughs plunging to -18m..-22m beneath the towering stacks
-    const gorgeA = Math.exp(-Math.pow((x - (358.0 + Math.sin(z * 0.036) * 14.0)) / 9.5, 2));
-    const gorgeB = Math.exp(-Math.pow((z - (-78.0 + Math.cos(x * 0.032) * 12.0)) / 9.0, 2));
-    const gorgeC = Math.exp(-Math.pow((x - (432.0 - Math.sin(z * 0.042) * 12.0)) / 8.5, 2));
-    reefShelf -= Math.max(gorgeA, gorgeB, gorgeC) * 6.2 * smoothstep(1.8, 0.2, rf2);
-    // Keep outer east/north/south basin deep (-17m..-24m) and western channel to sandbar cay wide & deep (< -12m)
-    const abyssPocket = smoothstep(285.0, 355.0, x) * smoothstep(1.75, 0.18, rf2) * 4.5;
+    let reefShelf = 2.8 * Math.exp(-Math.max(0.0, rf2 + reefWarp * 0.24) * (0.62 + 0.30 * rf2));
+    // Carve extreme abyssal canyon troughs plunging past -58m..-68m beneath the colossal ridges
+    const gorgeA = Math.exp(-Math.pow((x - (358.0 + Math.sin(z * 0.036) * 14.0)) / 12.0, 2));
+    const gorgeB = Math.exp(-Math.pow((z - (-78.0 + Math.cos(x * 0.032) * 12.0)) / 11.5, 2));
+    const gorgeC = Math.exp(-Math.pow((x - (432.0 - Math.sin(z * 0.042) * 12.0)) / 11.0, 2));
+    reefShelf -= Math.max(gorgeA, gorgeB, gorgeC) * 14.5 * smoothstep(2.0, 0.16, rf2);
+    // Deepen entire reef basin far into the deep ocean (-46m..-66m) while keeping western channel < -12m
+    const abyssPocket = smoothstep(248.0, 340.0, x) * smoothstep(2.05, 0.14, rf2) * 32.0;
     reefShelf = reefShelf - abyssPocket;
 
     // Undulating deep seabed highs & lows (crisp rolling mounds, ridges, and sunken valleys visible within dive sightline)

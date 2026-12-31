@@ -2,9 +2,9 @@ import { sampleCoastHeight } from './terrain.js';
 
 const MAP_BOUNDS = {
     xMin: -390,
-    xMax: 590,
-    zMin: -285,
-    zMax: 285
+    xMax: 640,
+    zMin: -310,
+    zMax: 310
 };
 
 /**
@@ -12,7 +12,7 @@ const MAP_BOUNDS = {
  * pre-renders exact sampleCoastHeight terrain + rocky reef footprints once onto an offscreen
  * canvas, then composites live player/camera heading, jetski, distance to the reef canyon, and depth.
  */
-export function createMinimap(canvas, { rockPlacements = [], emergentPeaks = [], reefCenter = [398, -78], coralCenter = [-114, -185], krakenCenter = [-148, -210], readoutEl = null } = {}) {
+export function createMinimap(canvas, { rockPlacements = [], emergentPeaks = [], reefCenter = [398, -78], coralCenter = [-114, -185], krakenCenter = [-410, -680], readoutEl = null } = {}) {
     if (!canvas) return { update() {}, destroy() {} };
 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -62,11 +62,11 @@ export function createMinimap(canvas, { rockPlacements = [], emergentPeaks = [],
                 g = Math.round(58 + t * 56);
                 b = Math.round(92 + t * 48);
             } else {
-                // Deep ocean trenches & swim-through gorges (-10.5m down to -27m)
-                const t = Math.max(0, Math.min(1, (h + 27.0) / 16.5));
-                r = Math.round(4 + t * 9);
-                g = Math.round(20 + t * 36);
-                b = Math.round(44 + t * 48);
+                // Deep abyssal trenches & colossal reef gorges (-10.5m down to -68m)
+                const t = Math.max(0, Math.min(1, (h + 68.0) / 57.5));
+                r = Math.round(2 + t * 11);
+                g = Math.round(12 + t * 44);
+                b = Math.round(30 + t * 62);
             }
             // Subtle shoreline & -10m depth contour highlight
             if (Math.abs(h) < 0.28) { r = 228; g = 232; b = 216; }
@@ -137,11 +137,11 @@ export function createMinimap(canvas, { rockPlacements = [], emergentPeaks = [],
     drawTag(coralCenter[0], coralCenter[1], 'CORAL', '#7fd4cb', -11);
     drawTag(reefCenter[0], reefCenter[1], 'REEF', '#ffd18b', -38);
 
-    // Subtle compass rose (N=up=-Z)
+    // Subtle compass rose (N=up=-Z) pinned top-right clear of NW off-map Kraken marker
     bctx.fillStyle = 'rgba(236, 245, 245, 0.78)';
     bctx.font = `700 ${Math.round(7.5 * dpr)}px system-ui, sans-serif`;
-    bctx.textAlign = 'left';
-    bctx.fillText('N', 6 * dpr, 9 * dpr);
+    bctx.textAlign = 'right';
+    bctx.fillText('N', canvas.width - 7 * dpr, 9 * dpr);
 
     // Ring highlight around coral oasis & rocky reef canyon
     bctx.strokeStyle = 'rgba(127, 212, 203, 0.45)';
@@ -163,7 +163,7 @@ export function createMinimap(canvas, { rockPlacements = [], emergentPeaks = [],
         return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][idx];
     };
 
-    const update = ({ x, y, z, fwdX = 0, fwdZ = -1, jetskiX = null, jetskiZ = null, storm = 0, time = 0 }) => {
+    const update = ({ x, y, z, fwdX = 0, fwdZ = -1, jetskiX = null, jetskiZ = null, krakenX = null, krakenZ = null, krakenDiveT = 0, storm = 0, time = 0 }) => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(bgCanvas, 0, 0);
 
@@ -177,15 +177,58 @@ export function createMinimap(canvas, { rockPlacements = [], emergentPeaks = [],
         ctx.arc(rx, ry, (24 + pulse * 6) * dpr, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Kraken warning pulse during deep storm
+        let krakenReadout = '';
+        // Live Kraken offshore patrol marker (crimson when breaching surface, violet-cyan when diving underwater);
+        // when far beyond the chart bounds, pin an outward directional chevron + compact distance to the edge.
         if (storm > 0.25) {
-            const kx = toMapX(krakenCenter[0]);
-            const ky = toMapY(krakenCenter[1]);
-            ctx.strokeStyle = `rgba(255, 110, 128, ${(0.45 + 0.35 * pulse).toFixed(2)})`;
-            ctx.lineWidth = 1.3 * dpr;
-            ctx.beginPath();
-            ctx.arc(kx, ky, (6 + pulse * 4) * dpr, 0, Math.PI * 2);
-            ctx.stroke();
+            const kwx = typeof krakenX === 'number' ? krakenX : krakenCenter[0];
+            const kwz = typeof krakenZ === 'number' ? krakenZ : krakenCenter[1];
+            const kDist = Math.round(Math.hypot(kwx - x, kwz - z));
+            krakenReadout = ` · Kraken ${kDist}m`;
+            const rawKx = toMapX(kwx);
+            const rawKy = toMapY(kwz);
+            const sub = Math.max(0, Math.min(1, krakenDiveT));
+            const rC = Math.round(255 - sub * 115);
+            const gC = Math.round(110 + sub * 86);
+            const bC = Math.round(128 + sub * 118);
+            const strokeAlpha = (0.50 + 0.35 * pulse).toFixed(2);
+            const pad = 8 * dpr;
+            const offMap = rawKx < pad || rawKx > canvas.width - pad || rawKy < pad || rawKy > canvas.height - pad;
+            if (!offMap) {
+                ctx.strokeStyle = `rgba(${rC}, ${gC}, ${bC}, ${strokeAlpha})`;
+                ctx.lineWidth = 1.3 * dpr;
+                ctx.beginPath();
+                ctx.arc(rawKx, rawKy, (6 + pulse * 4) * dpr, 0, Math.PI * 2);
+                ctx.stroke();
+            } else {
+                const cx = Math.max(pad, Math.min(canvas.width - pad, rawKx));
+                const cy = Math.max(pad, Math.min(canvas.height - pad, rawKy));
+                const ang = Math.atan2(rawKy - cy, rawKx - cx);
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(ang);
+                ctx.fillStyle = `rgba(${rC}, ${gC}, ${bC}, ${(0.76 + 0.22 * pulse).toFixed(2)})`;
+                ctx.beginPath();
+                ctx.moveTo(5.5 * dpr, 0);
+                ctx.lineTo(-3.2 * dpr, 3.8 * dpr);
+                ctx.lineTo(-1.2 * dpr, 0);
+                ctx.lineTo(-3.2 * dpr, -3.8 * dpr);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+
+                const label = `${kDist}m`;
+                ctx.font = `700 ${Math.round(7.4 * dpr)}px system-ui, -apple-system, sans-serif`;
+                ctx.textBaseline = 'middle';
+                const alignRight = cx > canvas.width * 0.65;
+                const tx = alignRight ? cx - 7 * dpr : cx + 7 * dpr;
+                const ty = Math.max(8.5 * dpr, Math.min(canvas.height - 9 * dpr, cy));
+                ctx.textAlign = alignRight ? 'right' : 'left';
+                ctx.fillStyle = 'rgba(4, 10, 16, 0.80)';
+                ctx.fillText(label, tx + dpr * 0.6, ty + dpr * 0.7);
+                ctx.fillStyle = `rgb(${rC}, ${gC}, ${bC})`;
+                ctx.fillText(label, tx, ty);
+            }
         }
 
         // Jetski marker (small cyan-gold diamond)
@@ -239,8 +282,8 @@ export function createMinimap(canvas, { rockPlacements = [], emergentPeaks = [],
             const dist = Math.round(Math.hypot(dx, dz));
             const depthStr = y < -0.2 ? ` · ${y.toFixed(1)}m` : '';
             readoutEl.textContent = dist > 55
-                ? `Reef ${dist}m ${compassDir(dx, dz)}${depthStr}`
-                : `At Reef Canyon${depthStr}`;
+                ? `Reef ${dist}m ${compassDir(dx, dz)}${krakenReadout}${depthStr}`
+                : `At Reef Canyon${krakenReadout}${depthStr}`;
         }
     };
 

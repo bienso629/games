@@ -54,11 +54,11 @@ export const PRESETS = [
             shallowColor: [0.018, 0.056, 0.074]
         },
         sky: { sunElevationDeg: 14.0, sunAzimuthDeg: 132, haze: 2.35 },
-        view: { pos: [-98, 15.5, -118], target: [-148, 13.5, -210], drift: [5.5, 0.35, 2.0] }
+        view: { pos: [-265, 20.0, -495], target: [-410, 12.0, -680], drift: [6.5, 0.35, 2.5] }
     }
 ];
 
-export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMode, onTogglePause, onToggleDive }) {
+export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMode, onTogglePause, onToggleDive, onOpenCharacters }) {
     const contextMenu = document.getElementById('context-menu');
     const presetNav = document.getElementById('preset-bar');
     const panel = document.getElementById('studio-panel');
@@ -66,6 +66,7 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
     const modeBtn = document.getElementById('btn-mode');
     const pauseBtn = document.getElementById('btn-pause');
     const diveBtn = document.getElementById('btn-dive');
+    const charBtn = document.getElementById('btn-characters');
     const fsBtn = document.getElementById('btn-fullscreen');
 
     const closeMenu = () => {
@@ -167,6 +168,11 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
         if (!onToggleDive) return;
         setDiveActive(onToggleDive());
         closeMenu();
+    });
+
+    charBtn?.addEventListener('click', () => {
+        closeMenu();
+        onOpenCharacters?.();
     });
 
     const syncFsMenuItem = () => {

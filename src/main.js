@@ -17,9 +17,10 @@ import { createIslandVegetation } from './scene/vegetation.js';
 import { createMinimap } from './scene/minimap.js';
 import { computeUnderwaterFogColor, computeUnderwaterFogDensity, createUnderwaterReef } from './scene/underwaterReef.js';
 import { createPlayerCharacter } from './scene/character.js';
+import { createCharacterViewer } from './scene/characterViewer.js';
 import { JETSKI_ANCHORS, createJetski } from './scene/jetski.js';
 import { createStormSystem } from './scene/storm.js';
-import { createKraken } from './scene/kraken.js';
+import { DEFAULT_KRAKEN_POS, createKraken } from './scene/kraken.js';
 import { ROCK_PLACEMENTS, loadCoastRocks } from './scene/coastRocks.js';
 import { CameraController } from './scene/cameraController.js';
 import { PRESETS, mountControls } from './scene/controls.js';
@@ -121,6 +122,7 @@ async function bootstrap() {
         const minimap = createMinimap(document.getElementById('minimap'), {
             rockPlacements: ROCK_PLACEMENTS,
             emergentPeaks: coastRocks.emergentPeaks,
+            krakenCenter: DEFAULT_KRAKEN_POS,
             readoutEl: document.getElementById('minimap-readout')
         });
         const storm = createStormSystem(app, cameraEntity, {
@@ -130,7 +132,7 @@ async function bootstrap() {
             jetski,
             rockColliders: coastRocks.rockColliders
         });
-        const kraken = createKraken(app, { x: -148.0, z: -210.0 });
+        const kraken = createKraken(app, { x: DEFAULT_KRAKEN_POS[0], z: DEFAULT_KRAKEN_POS[1] });
         player.setDynamicObstacles((px, pz) => {
             const corals = underwaterReef.getCoralObstaclesNear(px, pz);
             const kHits = kraken.getObstaclesNear(px, pz);
@@ -235,11 +237,26 @@ async function bootstrap() {
             return player.state.isDiving;
         };
 
+        let simPaused = false;
+        let viewerPrevPaused = false;
+        const characterViewer = createCharacterViewer({
+            mainApp: app,
+            onVisibilityChange: (open) => {
+                if (open) {
+                    viewerPrevPaused = simPaused;
+                    simPaused = true;
+                } else {
+                    simPaused = viewerPrevPaused;
+                }
+            }
+        });
+
         const ui = mountControls({
             onPreset: applyPreset,
             onOceanChange: (patch) => ocean.setParameters(patch),
             onSkyChange: (patch) => sky.setParameters(patch),
             onToggleDive: toggleDive,
+            onOpenCharacters: () => characterViewer.open(),
             onToggleMode: () => {
                 const mode = controller.toggleMode();
                 player.setEnabled(mode === 'follow');
@@ -257,7 +274,6 @@ async function bootstrap() {
             statusBackend.textContent = device.isWebGL2 ? 'WebGL2 FFT' : 'WebGL';
         }
 
-        let simPaused = false;
         let frames = 0;
         let fpsTimer = 0;
         let swimAnimClock = 0;
@@ -393,9 +409,9 @@ async function bootstrap() {
                 uwFogLinear.set(fR, fG, fB);
                 app.scene.fog.color.gamma(uwFogLinear);
                 app.scene.fog.density = computeUnderwaterFogDensity(uwDepth, stormFrame.intensity) * uwBlend;
-                // Hard-cull distant shoal rocks beyond ~330m underwater so the massive reef sea-stacks stay visible in fog.
+                // Hard-cull distant shoal rocks beyond ~460m underwater so the colossal abyssal reef stays visible in fog.
                 const shoalDist = Math.hypot(camP.x - 395.0, camP.z + 78.0);
-                coastRocks.enabled = !(uwBlend > 0.65 && shoalDist > 330.0);
+                coastRocks.enabled = !(uwBlend > 0.65 && shoalDist > 460.0);
             } else {
                 cameraEntity.camera.clearColor = aboveClearColor;
                 app.scene.fog.type = FOG_NONE;
@@ -405,6 +421,7 @@ async function bootstrap() {
             const focusX = controller.mode === 'follow' ? player.state.x : camP.x;
             const focusY = controller.mode === 'follow' ? player.state.y : camP.y;
             const focusZ = controller.mode === 'follow' ? player.state.z : camP.z;
+            const [kX, kZ] = kraken.currentPosition;
             minimap.update({
                 x: focusX,
                 y: focusY,
@@ -413,6 +430,9 @@ async function bootstrap() {
                 fwdZ: camFwd.z,
                 jetskiX: jetski.state.x,
                 jetskiZ: jetski.state.z,
+                krakenX: kX,
+                krakenZ: kZ,
+                krakenDiveT: kraken.diveBlend,
                 storm: stormFrame.intensity,
                 time: stormFrame.time
             });
@@ -455,6 +475,7 @@ async function bootstrap() {
             vegetation,
             underwaterReef,
             player,
+            characterViewer,
             jetski,
             controller,
             toggleMountJetski,

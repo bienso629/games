@@ -12,7 +12,7 @@ test('massive gently sloping sandbar cay is isolated by a deep channel from the 
 
     assert.ok(center >= 3.5 && center <= 8.0, `expected gentle broad sandbar crest, got ${center}`);
     assert.ok(channelMid < -12.0, `expected wide deep channel separating cay and reef, got ${channelMid}`);
-    assert.ok(reefShelf > -26.0 && reefShelf < -14.0, `expected deep sprawling rocky reef floor, got ${reefShelf}`);
+    assert.ok(reefShelf > -72.0 && reefShelf < -38.0, `expected deep sprawling rocky reef floor, got ${reefShelf}`);
     assert.ok(backSea < -12.0 && westSea < -12.0, 'expected deep water around standalone sandbar');
 
     // Measure dry sandbar length along X

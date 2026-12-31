@@ -45,28 +45,28 @@ export const ROCK_PLACEMENTS = [
     // --- Engineered Twin-Monolith Tight 1-Person Swim-Through Crevices (coast_rocks_05.glb: stout natural sea pillars) ---
     // Widest boulder belly sits at/below sea level while fused fractured cliffs plunge sheer to -18m..-27m!
     // Gate 1: West Twin Needles centered at (324, -78), passage runs N-S
-    { model: 'coast_rocks_05.glb', x: 311.6, z: -78, y: -1.80, scale: [4.3, 4.0, 4.0], yaw: 0 },
-    { model: 'coast_rocks_05.glb', x: 337.4, z: -78, y: -1.40, scale: [4.3, 4.4, 4.0], yaw: 0 },
+    { model: 'coast_rocks_05.glb', x: 306.8, z: -78, y: -1.80, scale: [4.3, 4.0, 4.0], yaw: 0 },
+    { model: 'coast_rocks_05.glb', x: 342.2, z: -78, y: -1.40, scale: [4.3, 4.4, 4.0], yaw: 0 },
 
     // Gate 2: Central Gorge Slot centered at (360, -98), passage runs E-W
-    { model: 'coast_rocks_05.glb', x: 360, z: -110.2, y: -1.30, scale: [4.3, 4.5, 4.0], yaw: 90 },
-    { model: 'coast_rocks_05.glb', x: 360, z: -85.4, y: -1.90, scale: [4.3, 3.9, 4.0], yaw: 90 },
+    { model: 'coast_rocks_05.glb', x: 360, z: -118.2, y: -1.30, scale: [4.3, 4.5, 4.0], yaw: 90 },
+    { model: 'coast_rocks_05.glb', x: 360, z: -77.4, y: -1.90, scale: [4.3, 3.9, 4.0], yaw: 90 },
 
     // Gate 3: Cathedral Crack centered at (394, -60), passage runs N-S
-    { model: 'coast_rocks_05.glb', x: 381.0, z: -60, y: -1.10, scale: [4.4, 4.6, 4.1], yaw: 0 },
-    { model: 'coast_rocks_05.glb', x: 407.0, z: -60, y: -1.60, scale: [4.4, 4.2, 4.1], yaw: 0 },
+    { model: 'coast_rocks_05.glb', x: 376.4, z: -60, y: -1.10, scale: [4.4, 4.6, 4.1], yaw: 0 },
+    { model: 'coast_rocks_05.glb', x: 411.6, z: -60, y: -1.60, scale: [4.4, 4.2, 4.1], yaw: 0 },
 
-    // Gate 4: Abyssal Chimney centered at (432, -92), passage runs E-W inside deep -26m gorge!
-    { model: 'coast_rocks_05.glb', x: 432, z: -104.8, y: -1.20, scale: [4.4, 4.6, 4.1], yaw: 90 },
-    { model: 'coast_rocks_05.glb', x: 432, z: -78.8, y: -1.70, scale: [4.4, 4.1, 4.1], yaw: 90 },
+    // Gate 4: Abyssal Chimney centered at (432, -92), passage runs E-W inside deep -64m gorge!
+    { model: 'coast_rocks_05.glb', x: 432, z: -110.2, y: -1.20, scale: [4.4, 4.6, 4.1], yaw: 90 },
+    { model: 'coast_rocks_05.glb', x: 432, z: -73.4, y: -1.70, scale: [4.4, 4.1, 4.1], yaw: 90 },
 
     // Gate 5: East Sea Gate centered at (482, -68), passage runs N-S
-    { model: 'coast_rocks_05.glb', x: 467.2, z: -68, y: -1.40, scale: [4.3, 4.3, 4.0], yaw: 0 },
-    { model: 'coast_rocks_05.glb', x: 496.8, z: -68, y: -1.05, scale: [4.3, 4.6, 4.0], yaw: 0 },
+    { model: 'coast_rocks_05.glb', x: 459.4, z: -68, y: -1.40, scale: [4.3, 4.3, 4.0], yaw: 0 },
+    { model: 'coast_rocks_05.glb', x: 504.6, z: -68, y: -1.05, scale: [4.3, 4.6, 4.0], yaw: 0 },
 
     // Gate 6: North Pinnacle Pass centered at (408, -152), passage runs E-W
-    { model: 'coast_rocks_05.glb', x: 408, z: -165.4, y: -1.50, scale: [4.2, 4.3, 3.9], yaw: 90 },
-    { model: 'coast_rocks_05.glb', x: 408, z: -138.6, y: -1.85, scale: [4.2, 3.9, 3.9], yaw: 90 },
+    { model: 'coast_rocks_05.glb', x: 408, z: -173.4, y: -1.50, scale: [4.2, 4.3, 3.9], yaw: 90 },
+    { model: 'coast_rocks_05.glb', x: 408, z: -130.6, y: -1.85, scale: [4.2, 3.9, 3.9], yaw: 90 },
 
     // --- Broad Smooth Emergent & Awash Sea Stacks (coast_rocks_03.glb: natural rounded coastal proportions) ---
     // Northwest sector
@@ -288,40 +288,51 @@ function smoothCircular(arr, passes = 2) {
 }
 
 /**
- * Sculpts a seamless, closed-apex, wide-base tapering underwater rock mountain / sea stack
- * (wide flaring talus apron anchored deep in the sand, gently sloping inward toward a smaller
- * natural rounded rocky crest — zero chimneys, zero flat cut dams, zero hollow pancake rims!).
+ * Sculpts an elongated, broad, low-slung stratified rocky reef ridge (whale-back submerged shoal
+ * with terraced flanks flaring gently into the sandy seabed). Most ridges stay submerged -1m..-6m
+ * glowing turquoise under the swell, with only a small handful of low wet rock backs barely
+ * breaching +0.35m..+1.65m — unmistakably a sprawling rocky reef rather than pointy mini-mountains!
  */
 function buildRockMountain(app, p, mat, seed, wallAnchors) {
     const SECTORS = 48;
     const RINGS = 18;
     const cols = SECTORS + 1;
 
-    // Derive natural mountain width, aspect ratio & peak elevation directly from placement class
-    let baseR, aspect, peakY;
     const hashA = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
     const hashB = Math.abs(Math.sin(seed * 78.233 + 1.7) * 43758.5453) % 1;
+    const isEmergentOutcrop = (
+        seed === 1 || seed === 3 || seed === 5 ||            // 3 broad outer awash reef backs
+        seed === 21 || seed === 26 || seed === 30 ||         // 3 central/east low wet reef crests
+        seed === 6 || seed === 10 || seed === 15             // 3 twin-gate shoulder rocks barely peeking out
+    );
+
+    let baseR, aspect, peakY;
     if (p.model === 'coast_rocks_01.glb') {
-        baseR = 22.0 + (p.scale[0] - 0.84) * 26.0 + hashA * 3.0;
-        aspect = 0.62 + hashB * 0.16;
-        peakY = 2.0 + (p.y + 0.5) * 3.2 + hashA * 1.6;
+        baseR = 50.0 + (p.scale[0] - 0.84) * 38.0 + hashA * 6.0;
+        aspect = 0.44 + hashB * 0.14; // Colossal 110m-135m+ sweeping reef walls!
+        peakY = isEmergentOutcrop
+            ? 0.55 + hashA * 0.95
+            : -2.6 - hashB * 2.6;
     } else if (p.model === 'coast_rocks_03.glb') {
-        baseR = 15.6 + (p.scale[0] - 1.30) * 13.0 + hashA * 2.2;
-        aspect = 0.68 + hashB * 0.18;
-        peakY = p.y < -1.8 ? -1.1 + hashA * 1.4 : 2.5 + (p.y + 0.95) * 2.8 + hashB * 2.1;
+        baseR = 34.0 + (p.scale[0] - 1.30) * 20.0 + hashA * 4.5;
+        aspect = 0.50 + hashB * 0.16; // Giant 75m-96m tiered reef ridges!
+        peakY = isEmergentOutcrop
+            ? 0.45 + hashB * 1.00
+            : -2.0 - hashA * 3.6;
     } else {
-        // coast_rocks_05.glb: dramatic tapering reef peaks & V-canyon walls open all the way down to -16m
-        baseR = 10.6 + (p.scale[0] - 4.2) * 1.6 + hashA * 0.9;
-        aspect = 0.78 + hashB * 0.16;
-        peakY = p.y < -3.0 ? -1.2 + hashA * 1.5 : 2.8 + (p.y + 2.55) * 2.2 + hashB * 1.8;
+        // coast_rocks_05.glb: enormous 36m-45m rounded canyon boulder spurs plunging into -48m..-68m trenches
+        baseR = 16.5 + (p.scale[0] - 4.2) * 2.2 + hashA * 1.4;
+        aspect = 0.62 + hashB * 0.16;
+        peakY = isEmergentOutcrop
+            ? 0.40 + hashA * 0.82
+            : -2.8 - hashB * 4.5;
     }
 
     const yawRad = ((p.yaw || 0) * Math.PI) / 180.0;
     const cosY = Math.cos(yawRad);
     const sinY = Math.sin(yawRad);
-    // Asymmetric leaning peak crest so mountains look organically eroded rather than symmetric traffic cones
     const peakOffAng = hashA * Math.PI * 2;
-    const peakOffR = baseR * (0.10 + hashB * 0.08);
+    const peakOffR = baseR * (0.08 + hashB * 0.08);
     const peakOffX = Math.cos(peakOffAng) * peakOffR;
     const peakOffZ = Math.sin(peakOffAng) * peakOffR;
 
@@ -333,14 +344,14 @@ function buildRockMountain(app, p, mat, seed, wallAnchors) {
     let maxY = -Infinity;
 
     for (let k = 0; k < RINGS; k++) {
-        const t = k / (RINGS - 1); // 0 = rounded summit crest, 1 = wide deep seabed apron
-        // Broad base tapering smoothly upward to a rugged peaked crest, with gentle flared foot skirt
-        const taper = Math.pow(t, 0.78);
-        const footFlare = 0.24 * Math.pow(Math.max(0.0, (t - 0.58) / 0.42), 1.65);
+        const t = k / (RINGS - 1); // 0 = broad flat-humped reef crest, 1 = wide flared sandy apron
+        // Broad whale-back reef profile: wide gently undulating top shelf dropping along terraced flanks
+        const taper = k === 0 ? 0.0 : Math.pow(t, 0.56);
+        const footFlare = 0.18 * Math.pow(Math.max(0.0, (t - 0.60) / 0.40), 1.65);
         const profile = taper + footFlare;
-        // Gentle mid-slope terraced benching so rock walls curve naturally like weathered karst mounds
-        const bench = Math.sin(t * Math.PI * 3.0 + seed * 0.9) * 0.036 * Math.sin(t * Math.PI);
-        const midEnv = Math.sin(t * Math.PI * 0.96);
+        // Stepped limestone/basalt reef terraces sloping smoothly into the sand
+        const bench = Math.sin(t * Math.PI * 4.0 + seed * 1.1) * 0.042 * Math.sin(t * Math.PI);
+        const midEnv = Math.sin(t * Math.PI * 0.94);
 
         for (let s = 0; s <= SECTORS; s++) {
             const idx = s % SECTORS;
@@ -348,25 +359,23 @@ function buildRockMountain(app, p, mat, seed, wallAnchors) {
             const cosA = Math.cos(ang);
             const sinA = Math.sin(ang);
 
-            // Organic asymmetric multi-lobe rock ridges (zero sharp abs() cusps, zero smooth egg look!)
-            const l1 = Math.sin(ang * 2.0 + seed * 1.4 + t * 0.8);
-            const l2 = Math.cos(ang * 3.0 - seed * 2.3 + t * 1.6);
-            const l3 = Math.sin(ang * 5.0 + seed * 0.7 - t * 2.2);
-            const lobe = 1.0 + (l1 * 0.19 + l2 * 0.14 + l3 * 0.065) * (0.35 + 0.65 * midEnv);
+            const l1 = Math.sin(ang * 2.0 + seed * 1.4 + t * 0.7);
+            const l2 = Math.cos(ang * 3.0 - seed * 2.3 + t * 1.4);
+            const l3 = Math.sin(ang * 5.0 + seed * 0.7 - t * 2.0);
+            const lobe = 1.0 + (l1 * 0.18 + l2 * 0.13 + l3 * 0.06) * (0.35 + 0.65 * midEnv);
 
             const rBase = baseR * Math.max(0.0, profile + bench) * lobe;
             const lx = cosA * rBase;
             const lz = sinA * rBase * aspect;
-            // Rotate elliptical base by yaw and drift peak asymmetrically toward the summit
             const rx = lx * cosY - lz * sinY + peakOffX * Math.pow(1.0 - t, 1.35);
             const rz = lx * sinY + lz * cosY + peakOffZ * Math.pow(1.0 - t, 1.35);
             const wx = p.x + rx;
             const wz = p.z + rz;
 
             const bedY = sampleCoastHeight(wx, wz) - buryDepth;
-            // Natural balanced convex peak (neither flat mesa nor sharp chocolate-kiss spike)
-            const hCurve = Math.pow(t, 1.14);
-            const ridgeH = (l1 * 0.72 + l2 * 0.48 + l3 * 0.22) * (1.0 - t * 0.68) * 1.05 * Math.sin(Math.min(1.0, t * 2.6) * Math.PI * 0.5) * (1.0 - t * 0.4);
+            // Broad flat-rounded whale-back reef crown (t^2.15) with multi-hump stony crest — ZERO pointy cones!
+            const hCurve = Math.pow(t, 2.15);
+            const ridgeH = (l1 * 0.78 + l2 * 0.44 + l3 * 0.18) * (1.0 - t * 0.72) * 0.95 * Math.sin(Math.min(1.0, t * 2.4) * Math.PI * 0.5);
             const wy = k === 0
                 ? peakY
                 : peakY + (bedY - peakY) * hCurve + ridgeH;
@@ -375,25 +384,25 @@ function buildRockMountain(app, p, mat, seed, wallAnchors) {
             if (wy < minY) minY = wy;
             if (wy > maxY) maxY = wy;
 
-            // Seamless sloped world UVs: zero apex polar pinch and zero vertical texture seam!
-            uvs.push((wx + wy * 0.28) / 6.4, (wz - wy * 0.28) / 6.4);
+            uvs.push((wx + wy * 0.25) / 5.8, (wz - wy * 0.25) / 5.8);
 
-            // Warm sunlit weathered coastal rock above waves, mossy olive/slate marine stone below
-            const shade = Math.max(0.62, Math.min(1.0, 0.86 + l2 * 0.10 + l3 * 0.06));
-            const subMask = Math.max(0.0, Math.min(1.0, (-wy - 0.15) / 3.8));
-            const mossMask = Math.max(0.0, Math.min(1.0, (0.52 + 0.48 * Math.sin(ang * 3.0 + seed * 2.1 + t * 2.4)) * (0.45 + 0.55 * t))) * subMask;
-            const rCol = shade * (0.98 - subMask * 0.18 - mossMask * 0.14);
-            const gCol = shade * (0.95 - subMask * 0.12 + mossMask * 0.09);
-            const bCol = shade * (0.87 - subMask * 0.08 - mossMask * 0.13);
+            // Darker wet wave-washed slate/basalt near waterline, mossy olive-green algae underwater
+            const shade = Math.max(0.56, Math.min(1.0, 0.80 + l2 * 0.12 + l3 * 0.07));
+            const wetZone = Math.max(0.0, Math.min(1.0, (1.1 - wy) / 1.5));
+            const subMask = Math.max(0.0, Math.min(1.0, (-wy - 0.1) / 3.2));
+            const mossMask = Math.max(0.0, Math.min(1.0, (0.55 + 0.45 * Math.sin(ang * 3.0 + seed * 2.1 + t * 2.2)) * (0.4 + 0.6 * t))) * Math.max(subMask, wetZone * 0.65);
+            const rCol = shade * (0.82 - wetZone * 0.20 - subMask * 0.10 - mossMask * 0.14);
+            const gCol = shade * (0.81 - wetZone * 0.16 - subMask * 0.06 + mossMask * 0.08);
+            const bCol = shade * (0.76 - wetZone * 0.14 - subMask * 0.04 - mossMask * 0.12);
             colors.push(rCol, gCol, bCol, 1.0);
         }
     }
 
-    // Two Laplacian smoothing passes over lower/mid rings (preserve summit peak profile!)
+    // Two Laplacian smoothing passes over lower/mid rings so reef shelves blend seamlessly
     const tmpPos = new Float32Array(pos.length);
     for (let pass = 0; pass < 2; pass++) {
         tmpPos.set(pos);
-        for (let k = 2; k < RINGS - 1; k++) {
+        for (let k = 1; k < RINGS - 1; k++) {
             for (let s = 0; s < SECTORS; s++) {
                 const sL = (s - 1 + SECTORS) % SECTORS;
                 const sR = (s + 1) % SECTORS;
@@ -427,7 +436,6 @@ function buildRockMountain(app, p, mat, seed, wallAnchors) {
     }
 
     const normals = calculateNormals(pos, indices);
-    // Stitch vertex normals smoothly across circular wrap seam and apex crown
     for (let k = 0; k < RINGS; k++) {
         const iA = (k * cols) * 3;
         const iB = (k * cols + SECTORS) * 3;
@@ -446,12 +454,12 @@ function buildRockMountain(app, p, mat, seed, wallAnchors) {
         normals[i0 + 2] = 0;
     }
 
-    // Emit living reef anchors across the sweeping mountain slopes (corals, sponges, sea fans & kelp!)
+    // Lush coral, sponge, sea fan & kelp encrustation right across broad submerged reef tops and flanks!
     if (wallAnchors) {
-        for (let k = 3; k < RINGS - 3; k += 2) {
+        for (let k = 1; k < RINGS - 3; k += 2) {
             for (let s = 0; s < SECTORS; s += 3) {
                 const hash = Math.abs(Math.sin((k * 127.1 + s * 311.7 + seed * 74.7)) * 43758.5453) % 1;
-                if (hash > 0.62) continue;
+                if (hash > 0.60) continue;
                 const vIdx = (k * cols + s) * 3;
                 const wy = pos[vIdx + 1];
                 if (wy > -1.25 || wy < sampleCoastHeight(pos[vIdx], pos[vIdx + 2]) + 0.35) continue;

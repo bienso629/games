@@ -198,6 +198,26 @@ test('stepCharacterPhysics toggles dive mode with Shift and steers 3D depth via 
     assert.equal(state.diveDepth, 0, 'expected diveDepth to reset to 0 on surface');
 });
 
+test('stepCharacterPhysics boosts swim and dive speed when holding Shift (sprint)', () => {
+    const seabed = () => -35.0;
+    const waveY = () => 0.0;
+    const cruise = makeState(0, 0);
+    cruise.isSwimming = true;
+    cruise.y = -0.94;
+    const boost = makeState(0, 0);
+    boost.isSwimming = true;
+    boost.y = -0.94;
+
+    for (let i = 0; i < 40; i++) {
+        stepCharacterPhysics(cruise, { forward: 1, right: 0, sprint: false, jump: false, cameraYawDeg: 0 }, 0.05, seabed, waveY);
+        stepCharacterPhysics(boost, { forward: 1, right: 0, sprint: true, jump: false, cameraYawDeg: 0 }, 0.05, seabed, waveY);
+    }
+    assert.ok(boost.speed > 8.8 && cruise.speed > 3.9 && cruise.speed < 4.5,
+        `expected Shift swim boost (>8.8 vs ~4.2 m/s), got boost=${boost.speed.toFixed(2)}, cruise=${cruise.speed.toFixed(2)}`);
+    assert.ok(Math.abs(boost.z) > Math.abs(cruise.z) * 1.9,
+        `expected Shift swim distance ~2x farther: boostZ=${boost.z.toFixed(2)}, cruiseZ=${cruise.z.toFixed(2)}`);
+});
+
 test('stepCharacterPhysics blocks walking, swimming, and diving through solid reef rocks', () => {
     const seaStack = [{ x: 0, z: -6, r: 2.0, minY: -8.0, maxY: 3.0 }];
     const flatSand = () => 0.5;

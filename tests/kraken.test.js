@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
     ARM_SPECS,
     BONES_PER_ARM,
+    DEFAULT_KRAKEN_POS,
     KRAKEN_SCALE,
     SLAM_DURATION,
     evalIdleArmJoint,
@@ -38,9 +39,24 @@ test('octopus.glb exists and ARM_SPECS mirrors rigged rigging/octopus_meta.json 
 });
 
 test('swimming cruise and 6-beat arch-coil-slam curve match reference motion', () => {
-    const s0 = evalKrakenSwimState(-148, -210, 0.5, 0.0);
-    const s1 = evalKrakenSwimState(-148, -210, 0.5, 18.0);
-    assert.ok(Math.hypot(s1.x - s0.x, s1.z - s0.z) > 10.0, 'kraken must actively swim offshore');
+    const [kx0, kz0] = DEFAULT_KRAKEN_POS;
+    const s0 = evalKrakenSwimState(kx0, kz0, 0.5, 0.0);
+    const s1 = evalKrakenSwimState(kx0, kz0, 0.5, 14.0);
+    const sDive = evalKrakenSwimState(kx0, kz0, 0.5, 24.0);
+    const sBack = evalKrakenSwimState(kx0, kz0, 0.5, 35.0);
+    assert.ok(Math.hypot(s1.x - s0.x, s1.z - s0.z) > 65.0, 'kraken must patrol far offshore across open sea');
+    let minFromJetski = Infinity;
+    let minFromBeach = Infinity;
+    for (let t = 0; t <= 120; t += 2.0) {
+        const sp = evalKrakenSwimState(kx0, kz0, 0.5, t);
+        minFromJetski = Math.min(minFromJetski, Math.hypot(sp.x - (-114.0), sp.z - 29.0));
+        minFromBeach = Math.min(minFromBeach, Math.hypot(sp.x - (-118.0), sp.z - 86.0));
+    }
+    assert.ok(minFromJetski >= 650.0, `kraken must stay far offshore from jetski (>= 650m), got ${minFromJetski.toFixed(1)}m`);
+    assert.ok(minFromBeach >= 700.0, `kraken must stay far offshore from beach (>= 700m), got ${minFromBeach.toFixed(1)}m`);
+    assert.equal(s0.diveT, 0.0, 'kraken starts cruising at storm surface');
+    assert.ok(sDive.diveT > 0.98 && sDive.yOffset < -27.5, `kraken must submerge fully underwater during dive phase, got diveT=${sDive.diveT}, yOffset=${sDive.yOffset}`);
+    assert.ok(sBack.diveT < 0.02 && Math.abs(sBack.yOffset) < 0.5, 'kraken must resurface smoothly after diving');
 
     const sumRange = (t, a, b) => {
         let s = 0;
@@ -71,6 +87,19 @@ test('swimming cruise and 6-beat arch-coil-slam curve match reference motion', (
     for (let t = 2.15; t <= 2.80; t += 0.10) {
         assert.ok(baseVel(t) < -60.0, `falling whip must crash continuously at t=${t.toFixed(2)} (got ${baseVel(t).toFixed(1)})`);
     }
+
+    // C2 acceleration continuity check across every knot on the slam curve (no sudden snaps/jerks!)
+    const accel = (t, j) => (evalSlamJointDeg(t + 0.01, j, BONES_PER_ARM) - 2 * evalSlamJointDeg(t, j, BONES_PER_ARM) + evalSlamJointDeg(t - 0.01, j, BONES_PER_ARM)) / 0.0001;
+    let maxJerkJump = 0;
+    for (let j = 0; j < BONES_PER_ARM; j += 3) {
+        let prevA = accel(0.35, j);
+        for (let t = 0.37; t <= 3.60; t += 0.02) {
+            const curA = accel(t, j);
+            maxJerkJump = Math.max(maxJerkJump, Math.abs(curA - prevA));
+            prevA = curA;
+        }
+    }
+    assert.ok(maxJerkJump < 85.0, `expected smooth C2 acceleration transitions (< 85 deg/s^2 per 20ms step), got ${maxJerkJump.toFixed(1)}`);
 });
 
 test('idle 8-arm motion is desynchronized with curl/uncurl breathing and calm root', () => {

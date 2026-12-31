@@ -299,8 +299,8 @@ export function stepCharacterPhysics(
     if (state.isSwimming) {
         state.exhaustTimer = 0;
         state.runTimer = Math.max(0, state.runTimer - dt * 2.5);
-        state.isRunning = false;
         state.moveHoldTime = 0;
+        state.isRunning = Boolean(input.sprint) && mag > 1e-4;
     } else if (state.exhaustTimer > 0) {
         state.exhaustTimer = Math.max(0, state.exhaustTimer - dt);
         state.isRunning = false;
@@ -331,7 +331,7 @@ export function stepCharacterPhysics(
     const moveSpeed = !canMove
         ? 0.0
         : state.isSwimming
-            ? (state.isRunning ? 6.6 : 4.2)
+            ? (state.isRunning ? 9.5 : 4.2)
             : (state.isRunning ? 11.5 : 5.6);
 
     // Derive world 3D movement vector from camera yaw & (when diving) left-mouse camera pitch angle.
@@ -365,7 +365,7 @@ export function stepCharacterPhysics(
     }
 
     const accel = state.isSwimming
-        ? (mag > 1e-4 ? 6.0 : 4.2)
+        ? (mag > 1e-4 ? (state.isRunning ? 8.5 : 6.0) : 4.2)
         : (canMove && mag > 1e-4 ? (state.isRunning ? 18.0 : 12.0) : 10.0);
     const blend = 1.0 - Math.exp(-accel * dt);
     state.vx += (targetVx - state.vx) * blend;
@@ -630,7 +630,7 @@ export async function createPlayerCharacter(app, options = {}) {
         } else if (currentAnim === 'Run') {
             modelEntity.anim.speed = Math.max(0.88, Math.min(1.30, state.speed / 10.5));
         } else if (currentAnim === 'Swim') {
-            modelEntity.anim.speed = Math.max(0.80, Math.min(1.38, state.speed / 4.4));
+            modelEntity.anim.speed = Math.max(0.80, Math.min(2.05, state.speed / 4.4));
         } else if (currentAnim === 'Exhausted') {
             // Keep the 5s panting clip synced directly to the remaining rest countdown at any FPS.
             const exhClip = animClips.get('Exhausted');
@@ -835,9 +835,11 @@ export async function createPlayerCharacter(app, options = {}) {
     const keys = new Set();
     let jumpQueued = false;
     let diveToggleQueued = false;
+    let shiftDownAtMs = null;
     let enabled = true;
     let riding = false;
 
+    const isShiftEvent = (e) => e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.key === 'Shift';
     const onKeyDown = (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
         keys.add(e.code);
@@ -847,17 +849,27 @@ export async function createPlayerCharacter(app, options = {}) {
         if (enabled && !riding && !e.repeat && e.code === 'Space') {
             jumpQueued = true;
         }
-        if (enabled && !riding && !e.repeat && state.isSwimming && (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.key === 'Shift')) {
-            diveToggleQueued = true;
+        if (enabled && !riding && !e.repeat && isShiftEvent(e)) {
+            shiftDownAtMs = performance.now();
         }
     };
     const onKeyUp = (e) => {
+        if (enabled && !riding && state.isSwimming && isShiftEvent(e) && shiftDownAtMs !== null) {
+            // Quick tap (< 260ms) toggles dive mode; holding Shift boosts swim speed without toggling dive.
+            if (performance.now() - shiftDownAtMs < 260) {
+                diveToggleQueued = true;
+            }
+            shiftDownAtMs = null;
+        } else if (isShiftEvent(e)) {
+            shiftDownAtMs = null;
+        }
         keys.delete(e.code);
     };
     const onWindowBlur = () => {
         keys.clear();
         jumpQueued = false;
         diveToggleQueued = false;
+        shiftDownAtMs = null;
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -1044,7 +1056,7 @@ export async function createPlayerCharacter(app, options = {}) {
                 if (keys.has('KeyA') || keys.has('ArrowLeft')) right -= 1;
             }
             const shiftHeld = enabled && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
-            const sprint = !state.isSwimming && shiftHeld;
+            const sprint = shiftHeld;
             const toggleDive = enabled && state.isSwimming && diveToggleQueued;
             diveToggleQueued = false;
             const jump = (state.isDiving || state.isSwimming) ? false : jumpQueued;
