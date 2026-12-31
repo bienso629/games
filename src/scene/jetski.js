@@ -16,7 +16,7 @@ import {
     VertexFormat,
     BUFFER_DYNAMIC
 } from 'playcanvas';
-import { sampleCoastHeight } from './terrain.js';
+import { evalRockVolumeHit, sampleCoastHeight } from './terrain.js';
 import { createJetskiAudio } from './jetskiAudio.js';
 
 // Anchor offsets exported by rigging/build_jetski.py (PlayCanvas glTF Y-up: +Z forward, +X left).
@@ -53,6 +53,17 @@ function resolveObstacleHit(px, pz, fwdX, fwdZ, obstacles) {
         const cz = pz + fwdZ * s;
         for (let i = 0; i < obstacles.length; i++) {
             const ob = obstacles[i];
+            if (ob.isRockVolume) {
+                const rHit = evalRockVolumeHit(ob, cx, cz, -0.85, 1.2, HULL_RADIUS, -fwdX, -fwdZ);
+                if (rHit && rHit.pen > bestPen) {
+                    bestPen = rHit.pen;
+                    bestNx = rHit.nx;
+                    bestNz = rHit.nz;
+                    bestPushX = bestNx * bestPen;
+                    bestPushZ = bestNz * bestPen;
+                }
+                continue;
+            }
             if (ob.maxY !== undefined && ob.maxY < -0.85) continue;
             let dx, dz, dist, pen;
             if (ob.isBox) {

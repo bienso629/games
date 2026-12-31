@@ -14,12 +14,13 @@ import { OceanSystem } from './ocean/OceanSystem.js';
 import { SkySystem } from './sky/SkySystem.js';
 import { createCoastalTerrain, sampleCoastHeight } from './scene/terrain.js';
 import { createIslandVegetation } from './scene/vegetation.js';
+import { createMinimap } from './scene/minimap.js';
 import { computeUnderwaterFogColor, computeUnderwaterFogDensity, createUnderwaterReef } from './scene/underwaterReef.js';
 import { createPlayerCharacter } from './scene/character.js';
 import { JETSKI_ANCHORS, createJetski } from './scene/jetski.js';
 import { createStormSystem } from './scene/storm.js';
 import { createKraken } from './scene/kraken.js';
-import { loadCoastRocks } from './scene/coastRocks.js';
+import { ROCK_PLACEMENTS, loadCoastRocks } from './scene/coastRocks.js';
 import { CameraController } from './scene/cameraController.js';
 import { PRESETS, mountControls } from './scene/controls.js';
 
@@ -112,8 +113,16 @@ async function bootstrap() {
             }),
             createJetski(app, ocean, { x: -114.0, z: 29.0, yaw: Math.PI })
         ]);
-        jetski.setObstacles(coastRocks.rockColliders);
-        player.setObstacles([...coastRocks.rockColliders, ...vegetation.palmColliders]);
+        jetski.setObstacles(coastRocks.rockVolumes);
+        player.setObstacles([...coastRocks.rockVolumes, ...vegetation.palmColliders]);
+        if (coastRocks.wallAnchors?.length) {
+            underwaterReef.populateRockLife(coastRocks.wallAnchors);
+        }
+        const minimap = createMinimap(document.getElementById('minimap'), {
+            rockPlacements: ROCK_PLACEMENTS,
+            emergentPeaks: coastRocks.emergentPeaks,
+            readoutEl: document.getElementById('minimap-readout')
+        });
         const storm = createStormSystem(app, cameraEntity, {
             ocean,
             getGroundHeight: sampleCoastHeight,
@@ -384,15 +393,29 @@ async function bootstrap() {
                 uwFogLinear.set(fR, fG, fB);
                 app.scene.fog.color.gamma(uwFogLinear);
                 app.scene.fog.density = computeUnderwaterFogDensity(uwDepth, stormFrame.intensity) * uwBlend;
-                // Hard-cull distant shoal rocks beyond ~125m underwater so no dark silhouette pierces fog/god-rays.
-                const shoalDist = Math.hypot(camP.x - 340.0, camP.z + 78.0);
-                coastRocks.enabled = !(uwBlend > 0.65 && shoalDist > 125.0);
+                // Hard-cull distant shoal rocks beyond ~330m underwater so the massive reef sea-stacks stay visible in fog.
+                const shoalDist = Math.hypot(camP.x - 395.0, camP.z + 78.0);
+                coastRocks.enabled = !(uwBlend > 0.65 && shoalDist > 330.0);
             } else {
                 cameraEntity.camera.clearColor = aboveClearColor;
                 app.scene.fog.type = FOG_NONE;
                 coastRocks.enabled = true;
             }
             vegetation.update(simDt);
+            const focusX = controller.mode === 'follow' ? player.state.x : camP.x;
+            const focusY = controller.mode === 'follow' ? player.state.y : camP.y;
+            const focusZ = controller.mode === 'follow' ? player.state.z : camP.z;
+            minimap.update({
+                x: focusX,
+                y: focusY,
+                z: focusZ,
+                fwdX: camFwd.x,
+                fwdZ: camFwd.z,
+                jetskiX: jetski.state.x,
+                jetskiZ: jetski.state.z,
+                storm: stormFrame.intensity,
+                time: stormFrame.time
+            });
 
             frames += 1;
             fpsTimer += dt;

@@ -102,11 +102,21 @@ export function sampleCoastHeight(x, z) {
     const sandDetail = (coastalFbm(x * 0.011, z * 0.013) - 0.48) * 2.1 * smoothstep(-3.0, 1.5, sandRaw)
                      + (1.0 - Math.abs(coastalFbm(x * 0.025 + 1.9, z * 0.028 - 0.8) * 2.0 - 1.0) - 0.5) * 0.85 * smoothstep(1.0, 4.5, sandRaw);
 
-    // Completely separate broad submerged rocky reef & sea-stack shoal far across the deep channel at (340, -78)
-    const rfx = (x - 340.0) / 92.0;
-    const rfz = (z + 78.0) / 68.0;
+    // Massive sprawling DEEP rocky reef canyon & sea-stack labyrinth centered at (390, -78),
+    // spanning ~270m x 260m down to -13m..-24m with deep winding swim-through fissures and drop-offs.
+    const rfx = (x - 390.0) / 148.0;
+    const rfz = (z + 78.0) / 132.0;
     const rf2 = rfx * rfx + rfz * rfz;
-    const reefShelf = 14.8 * Math.exp(-rf2 * (0.42 + 0.22 * rf2));
+    const reefWarp = (coastalFbm(x * 0.017 + 3.1, z * 0.017 - 2.4) - 0.5) * 0.45;
+    let reefShelf = 3.8 * Math.exp(-Math.max(0.0, rf2 + reefWarp * 0.24) * (0.68 + 0.30 * rf2));
+    // Carve dramatic deep narrow canyon troughs plunging to -18m..-22m beneath the towering stacks
+    const gorgeA = Math.exp(-Math.pow((x - (358.0 + Math.sin(z * 0.036) * 14.0)) / 9.5, 2));
+    const gorgeB = Math.exp(-Math.pow((z - (-78.0 + Math.cos(x * 0.032) * 12.0)) / 9.0, 2));
+    const gorgeC = Math.exp(-Math.pow((x - (432.0 - Math.sin(z * 0.042) * 12.0)) / 8.5, 2));
+    reefShelf -= Math.max(gorgeA, gorgeB, gorgeC) * 6.2 * smoothstep(1.8, 0.2, rf2);
+    // Keep outer east/north/south basin deep (-17m..-24m) and western channel to sandbar cay wide & deep (< -12m)
+    const abyssPocket = smoothstep(285.0, 355.0, x) * smoothstep(1.75, 0.18, rf2) * 4.5;
+    reefShelf = reefShelf - abyssPocket;
 
     // Undulating deep seabed highs & lows (crisp rolling mounds, ridges, and sunken valleys visible within dive sightline)
     // keeping shore, lagoon, rocky reef shoal, and ±640m abyssal skirt boundary completely clean and seamless.
@@ -666,4 +676,96 @@ export async function createCoastalTerrain(app) {
             material.setParameter('uHaze', skySystem.params.haze);
         }
     };
+}
+
+/**
+ * Exact watertight polar-volume collision check for sculpted rock monoliths & boulders.
+ * Eliminates hollow interiors and perimeter gaps while matching rendered rock walls 1:1.
+ */
+export function evalRockVolumeHit(ob, px, pz, yLow, yHigh, radius, fallbackDx = 1, fallbackDz = 0) {
+    if (!ob || !ob.isRockVolume) return null;
+    if (yHigh < ob.minY || yLow > ob.maxY) return null;
+    const dx = px - ob.x;
+    const dz = pz - ob.z;
+    const maxD = ob.maxR + radius;
+    const dSq = dx * dx + dz * dz;
+    if (dSq >= maxD * maxD) return null;
+
+    const S = ob.sectors;
+    const B = ob.sliceCount;
+    const span = Math.max(1e-3, ob.maxY - ob.minY);
+    const b0 = Math.max(0, Math.min(B - 1, Math.floor(((yLow - ob.minY) / span) * B)));
+    const b1 = Math.max(0, Math.min(B - 1, Math.floor(((yHigh - ob.minY) / span) * B)));
+
+    let dist = Math.sqrt(dSq);
+    let rdx = dist > 1e-4 ? dx / dist : fallbackDx;
+    let rdz = dist > 1e-4 ? dz / dist : fallbackDz;
+    const ang = Math.atan2(rdz, rdx);
+    const sf = ((ang + Math.PI) / (Math.PI * 2)) * S;
+    const s0 = ((Math.floor(sf) % S) + S) % S;
+    const s1 = (s0 + 1) % S;
+    const frac = sf - Math.floor(sf);
+
+    const topY = ob.sectorTopY[s0] * (1 - frac) + ob.sectorTopY[s1] * frac;
+    if (yLow > topY) return null;
+
+    let rockR = 0.0;
+    let bestBand = b0;
+    for (let b = b0; b <= b1; b++) {
+        const off = b * S;
+        const rb = ob.bandRadii[off + s0] * (1 - frac) + ob.bandRadii[off + s1] * frac;
+        if (rb > rockR) {
+            rockR = rb;
+            bestBand = b;
+        }
+    }
+    if (rockR <= 0.02) return null;
+    const minDist = rockR + radius;
+    if (dist >= minDist) return null;
+
+    // Outward wall normal from neighboring polar samples so swimmers slide smoothly along long cliffs.
+    const sPrev = (s0 - 1 + S) % S;
+    const sNext = (s1 + 1) % S;
+    const off = bestBand * S;
+    const rPrev = ob.bandRadii[off + sPrev];
+    const rNext = ob.bandRadii[off + sNext];
+    const aPrev = ((sPrev + 0.5) / S) * Math.PI * 2 - Math.PI;
+    const aNext = ((sNext + 0.5) / S) * Math.PI * 2 - Math.PI;
+    const tx = Math.cos(aNext) * rNext - Math.cos(aPrev) * rPrev;
+    const tz = Math.sin(aNext) * rNext - Math.sin(aPrev) * rPrev;
+    const tLen = Math.hypot(tx, tz);
+    let nx = rdx;
+    let nz = rdz;
+    if (tLen > 1e-4 && dist > rockR * 0.65) {
+        let wnx = -tz / tLen;
+        let wnz = tx / tLen;
+        if (wnx * rdx + wnz * rdz < 0) { wnx = -wnx; wnz = -wnz; }
+        nx = wnx * 0.65 + rdx * 0.35;
+        nz = wnz * 0.65 + rdz * 0.35;
+        const nLen = Math.hypot(nx, nz) || 1.0;
+        nx /= nLen;
+        nz /= nLen;
+    }
+
+    return { nx, nz, pen: minDist - dist };
+}
+
+export function sampleRockVolumeTopY(ob, px, pz, charBodyY, radius) {
+    if (!ob || !ob.isRockVolume) return -Infinity;
+    const dx = px - ob.x;
+    const dz = pz - ob.z;
+    const d = Math.hypot(dx, dz);
+    if (d > ob.maxR + radius * 0.25) return -Infinity;
+    const S = ob.sectors;
+    const ang = Math.atan2(dz, dx);
+    const sf = ((ang + Math.PI) / (Math.PI * 2)) * S;
+    const s0 = ((Math.floor(sf) % S) + S) % S;
+    const s1 = (s0 + 1) % S;
+    const frac = sf - Math.floor(sf);
+    const topY = ob.sectorTopY[s0] * (1 - frac) + ob.sectorTopY[s1] * frac;
+    if (charBodyY < topY - 0.50) return -Infinity;
+    const topBand = ob.sliceCount - 1;
+    const off = topBand * S;
+    const topR = (ob.bandRadii[off + s0] * (1 - frac) + ob.bandRadii[off + s1] * frac) * 0.96 + radius * 0.25;
+    return d <= topR ? topY : -Infinity;
 }

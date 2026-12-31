@@ -17,7 +17,7 @@ import {
     Quat,
     Vec3
 } from 'playcanvas';
-import { sampleCoastMeshHeight, sampleCoastMeshNormal } from './terrain.js';
+import { evalRockVolumeHit, sampleCoastMeshHeight, sampleCoastMeshNormal, sampleRockVolumeTopY } from './terrain.js';
 
 const FOOT_SINK_M = 0.0; // Rest flip-flop soles cleanly on the exact rendered terrain mesh surface.
 
@@ -146,12 +146,26 @@ function resolveCharacterObstacles(x, z, vx, vz, charMinY, charMaxY, radius, obs
     let nvx = vx;
     let nvz = vz;
 
-    for (let iter = 0; iter < 3; iter++) {
+    for (let iter = 0; iter < 6; iter++) {
         let bestPen = 0;
         let bestNx = 0;
         let bestNz = 0;
         for (let i = 0; i < obstacles.length; i++) {
             const ob = obstacles[i];
+            if (ob.isRockVolume) {
+                const vLen = Math.hypot(nvx, nvz);
+                const rHit = evalRockVolumeHit(
+                    ob, px, pz, charMinY, charMaxY, radius,
+                    vLen > 1e-4 ? -nvx / vLen : 1,
+                    vLen > 1e-4 ? -nvz / vLen : 0
+                );
+                if (rHit && rHit.pen > bestPen) {
+                    bestPen = rHit.pen;
+                    bestNx = rHit.nx;
+                    bestNz = rHit.nz;
+                }
+                continue;
+            }
             const obMinY = ob.minY ?? -20.0;
             const obMaxY = ob.maxY ?? 20.0;
             if (charMaxY < obMinY || charMinY > obMaxY) continue;
@@ -211,6 +225,11 @@ function getSolidRockFloorY(x, z, charBodyY, radius, obstacles) {
     let floorY = -Infinity;
     for (let i = 0; i < obstacles.length; i++) {
         const ob = obstacles[i];
+        if (ob.isRockVolume) {
+            const topY = sampleRockVolumeTopY(ob, x, z, charBodyY, radius);
+            if (topY > floorY) floorY = topY;
+            continue;
+        }
         if (ob.maxY === undefined || ob.noTopStand) continue;
         const r = ob.r * 0.90 + radius * 0.25;
         const dx = x - ob.x;

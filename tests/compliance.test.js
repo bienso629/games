@@ -26,6 +26,7 @@ test('only approved CC0 Poly Haven models and textures exist in public/assets', 
         'ezgif.com-gif-maker-3.gif', // User-supplied jetski reference animation
         'jetski.glb', // User-requested jetski model built from ezgif.com-gif-maker-3.gif
         'kwhzavib.jpg', // User-supplied Water Bike reference image
+        'octopus.glb', // User-requested sculpted octopus model built via rigging/build_octopus.py
         'rock_09.glb',
         'sand_rocks_small_01.glb',
         'yenai.glb' // User-supplied main character asset

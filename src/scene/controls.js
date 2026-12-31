@@ -66,6 +66,7 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
     const modeBtn = document.getElementById('btn-mode');
     const pauseBtn = document.getElementById('btn-pause');
     const diveBtn = document.getElementById('btn-dive');
+    const fsBtn = document.getElementById('btn-fullscreen');
 
     const closeMenu = () => {
         if (contextMenu) contextMenu.hidden = true;
@@ -167,6 +168,33 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
         setDiveActive(onToggleDive());
         closeMenu();
     });
+
+    const syncFsMenuItem = () => {
+        if (!fsBtn) return;
+        const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        setBtnLabel(fsBtn, active ? 'Exit Fullscreen' : 'Fullscreen');
+        fsBtn.setAttribute('aria-pressed', String(active));
+    };
+
+    fsBtn?.addEventListener('click', () => {
+        const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        try {
+            if (active) {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen;
+                Promise.resolve(exit?.call(document)).catch(() => {});
+            } else {
+                const rootEl = document.documentElement;
+                const req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+                Promise.resolve(req?.call(rootEl)).catch(() => {});
+            }
+        } catch {
+            // Ignore fullscreen rejection in restricted environments.
+        }
+        closeMenu();
+    });
+    document.addEventListener('fullscreenchange', syncFsMenuItem);
+    document.addEventListener('webkitfullscreenchange', syncFsMenuItem);
+    syncFsMenuItem();
 
     pauseBtn?.addEventListener('click', () => {
         const paused = onTogglePause();

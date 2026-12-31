@@ -1,17 +1,96 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARM_SPECS, evalKrakenArmLocal } from '../src/scene/kraken.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+    ARM_SPECS,
+    BONES_PER_ARM,
+    KRAKEN_SCALE,
+    SLAM_DURATION,
+    evalIdleArmJoint,
+    evalKrakenArmLocal,
+    evalKrakenSwimState,
+    evalSlamJointDeg
+} from '../src/scene/kraken.js';
 
-test('v1 ARM_SPECS defines 8 distinct colossal tentacles with soaring arcs', () => {
+const root = path.resolve(import.meta.dirname, '..');
+
+test('octopus.glb exists and ARM_SPECS mirrors rigged rigging/octopus_meta.json 1:1', () => {
+    const glbPath = path.join(root, 'public/assets/models/octopus.glb');
+    assert.ok(fs.existsSync(glbPath), 'octopus.glb missing in public/assets/models/');
+    assert.ok(fs.statSync(glbPath).size > 500_000, 'octopus.glb unexpectedly tiny');
+
+    const meta = JSON.parse(fs.readFileSync(path.join(root, 'rigging/octopus_meta.json'), 'utf8'));
     assert.equal(ARM_SPECS.length, 8);
-    for (const sp of ARM_SPECS) {
-        const [rx, ry, rz] = evalKrakenArmLocal(sp, 0.0, 1.2, 1.0);
-        const rad = Math.hypot(rx, rz);
-        assert.ok(rad >= 8.0 && rad <= 16.0, `unexpected v1 arm root radius ${rad}`);
-        assert.ok(Number.isFinite(ry));
-        const [, midY] = evalKrakenArmLocal(sp, 0.5, 1.2, 1.0);
-        assert.ok(midY > 2.0, `v1 tentacle should arch boldly above waves, got ${midY}`);
-        const [tx, ty, tz] = evalKrakenArmLocal(sp, 1.0, 1.2, 1.0);
-        assert.ok(Number.isFinite(tx) && Number.isFinite(ty) && Number.isFinite(tz));
+    assert.equal(meta.arms.length, 8);
+    assert.equal(BONES_PER_ARM, 14);
+
+    for (let i = 0; i < 8; i++) {
+        assert.equal(ARM_SPECS[i].name, meta.arms[i].name);
+        assert.deepEqual(ARM_SPECS[i].dir, meta.arms[i].dir);
+        const [rx, ry, rz, rr] = evalKrakenArmLocal(ARM_SPECS[i], 0.0, KRAKEN_SCALE);
+        const [tx, ty, tz, tr] = evalKrakenArmLocal(ARM_SPECS[i], 1.0, KRAKEN_SCALE);
+        assert.ok(Math.hypot(rx, rz) < 3.5, `arm ${ARM_SPECS[i].name} root must start inside oral hub`);
+        assert.ok(Math.hypot(tx, tz) > Math.hypot(rx, rz) + 12.0, `arm ${ARM_SPECS[i].name} must drape far outward`);
+        assert.ok(ty < ry, `arm ${ARM_SPECS[i].name} must cascade downward from oral hub`);
+        assert.ok(tr < rr * 0.15, `arm ${ARM_SPECS[i].name} must taper cleanly to whip tip`);
     }
+});
+
+test('swimming cruise and 6-beat arch-coil-slam curve match reference motion', () => {
+    const s0 = evalKrakenSwimState(-148, -210, 0.5, 0.0);
+    const s1 = evalKrakenSwimState(-148, -210, 0.5, 18.0);
+    assert.ok(Math.hypot(s1.x - s0.x, s1.z - s0.z) > 10.0, 'kraken must actively swim offshore');
+
+    const sumRange = (t, a, b) => {
+        let s = 0;
+        for (let j = a; j <= b; j++) s += evalSlamJointDeg(t, j, BONES_PER_ARM);
+        return s;
+    };
+
+    assert.equal(evalSlamJointDeg(-0.5, 0, BONES_PER_ARM), 0.0);
+    // 0.70s: muscular stem surges upward out of sea
+    assert.ok(sumRange(0.70, 0, 4) > 55.0, 'emerging base must surge upward');
+    // 1.15s..1.85s: towering high-air S-wave actively curls and whips overhead (never frozen!)
+    const baseApex = sumRange(1.45, 0, 4);
+    assert.ok(baseApex > 105.0, `apex base must soar high above head, got ${baseApex}`);
+    const outerA = sumRange(0.85, 5, 13);
+    const outerB = sumRange(1.55, 5, 13);
+    const outerC = sumRange(2.30, 5, 13);
+    assert.ok(outerB - outerA > 55.0, `airborne tentacle must whip upward/uncurl overhead, got delta ${(outerB - outerA).toFixed(1)}`);
+    assert.ok(outerB - outerC > 85.0, `airborne tentacle must lash back down to slam, got delta ${(outerB - outerC).toFixed(1)}`);
+    // 2.85s: whipping downward hard into ocean waves
+    assert.ok(sumRange(2.85, 0, 13) < -90.0, 'tentacle must crash violently downward into waves');
+    assert.equal(evalSlamJointDeg(SLAM_DURATION + 0.1, 0, BONES_PER_ARM), 0.0);
+
+    // Velocity continuity check: smooth unbroken lift (0.35..0.95s) and accelerating whip crash (2.15..2.80s)
+    const baseVel = (t) => (sumRange(t + 0.01, 0, 4) - sumRange(t - 0.01, 0, 4)) / 0.02;
+    for (let t = 0.35; t <= 0.95; t += 0.10) {
+        assert.ok(baseVel(t) > 55.0, `rising stem must flow smoothly at t=${t.toFixed(2)} (got ${baseVel(t).toFixed(1)})`);
+    }
+    for (let t = 2.15; t <= 2.80; t += 0.10) {
+        assert.ok(baseVel(t) < -60.0, `falling whip must crash continuously at t=${t.toFixed(2)} (got ${baseVel(t).toFixed(1)})`);
+    }
+});
+
+test('idle 8-arm motion is desynchronized with curl/uncurl breathing and calm root', () => {
+    const yawAtMid = new Set();
+    for (let ai = 0; ai < 8; ai++) {
+        const root = evalIdleArmJoint(ai, 0, BONES_PER_ARM, 1.5);
+        const mid = evalIdleArmJoint(ai, 6, BONES_PER_ARM, 1.5);
+        assert.ok(Math.abs(root.yawDeg) < 6.0 && Math.abs(root.pitchDeg) < 6.0, `arm ${ai} root must stay calm`);
+        yawAtMid.add(Math.round(mid.yawDeg * 10));
+
+        let minSum = Infinity, maxSum = -Infinity;
+        for (let t = 0; t <= 16; t += 0.5) {
+            let tipCurl = 0;
+            for (let j = 7; j < BONES_PER_ARM; j++) {
+                tipCurl += evalIdleArmJoint(ai, j, BONES_PER_ARM, t).pitchDeg;
+            }
+            minSum = Math.min(minSum, tipCurl);
+            maxSum = Math.max(maxSum, tipCurl);
+        }
+        assert.ok(maxSum - minSum > 95.0, `arm ${ai} tip must actively curl & uncurl, got span ${maxSum - minSum}`);
+    }
+    assert.ok(yawAtMid.size >= 6, 'all 8 arms must undulate out of phase');
 });

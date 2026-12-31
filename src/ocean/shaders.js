@@ -254,9 +254,17 @@ float sampleCoastHeight(vec2 xz) {
     float sandDetail = (coastalFbm(vec2(x * 0.011, z * 0.013)) - 0.48) * 2.1 * smoothstep(-3.0, 1.5, sandRaw)
                      + (1.0 - abs(coastalFbm(vec2(x * 0.025 + 1.9, z * 0.028 - 0.8)) * 2.0 - 1.0) - 0.5) * 0.85 * smoothstep(1.0, 4.5, sandRaw);
 
-    vec2 rf = (xz - vec2(340.0, -78.0)) / vec2(92.0, 68.0);
+    // Keep identical massive sprawling DEEP rocky reef canyon formula with src/scene/terrain.js.
+    vec2 rf = (xz - vec2(390.0, -78.0)) / vec2(148.0, 132.0);
     float rf2 = dot(rf, rf);
-    float reefShelf = 14.8 * exp(-rf2 * (0.42 + 0.22 * rf2));
+    float reefWarp = (coastalFbm(vec2(x * 0.017 + 3.1, z * 0.017 - 2.4)) - 0.5) * 0.45;
+    float reefShelf = 3.8 * exp(-max(0.0, rf2 + reefWarp * 0.24) * (0.68 + 0.30 * rf2));
+    float gorgeA = exp(-pow((x - (358.0 + sin(z * 0.036) * 14.0)) / 9.5, 2.0));
+    float gorgeB = exp(-pow((z - (-78.0 + cos(x * 0.032) * 12.0)) / 9.0, 2.0));
+    float gorgeC = exp(-pow((x - (432.0 - sin(z * 0.042) * 12.0)) / 8.5, 2.0));
+    reefShelf -= max(max(gorgeA, gorgeB), gorgeC) * 6.2 * (1.0 - smoothstep(0.2, 1.8, rf2));
+    float abyssPocket = smoothstep(285.0, 355.0, x) * (1.0 - smoothstep(0.18, 1.75, rf2)) * 4.5;
+    reefShelf = reefShelf - abyssPocket;
 
     // Keep identical undulating deep seabed relief formula with src/scene/terrain.js.
     float outerBorderFade = 1.0 - smoothstep(420.0, 505.0, length(xz - vec2(10.0, 40.0)));
