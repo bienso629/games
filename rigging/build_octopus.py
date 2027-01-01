@@ -504,14 +504,46 @@ def build_octopus_body_and_sculpt(spines, frames):
     parts.append(add_ellipsoid("HeadBridge", (0.0,  1.28, 3.08), (1.66, 1.60, 1.24), rot_euler=(-0.26, 0.0, 0.0)))
     parts.append(add_ellipsoid("BrowBridge", (0.0,  0.80, 3.62), (1.42, 1.05, 0.66), rot_euler=(-0.20, 0.0, 0.0)))
 
-    # Sculpted eye hoods snugly cradling the eyeballs + smooth soft siphon cheek collars (NO punched ear hole!)
+    # Raised alert eye hoods with concentric circular skin rims matching screenshot_1798795593230.png
     for sgn, tag in ((-1.0, "L"), (1.0, "R")):
+        out_dir = Vector((sgn * 0.86, -0.50, 0.04)).normalized()
+        eye_c = Vector((sgn * 1.34, 0.86, 3.72))
+        rot_eye = Vector((0.0, 0.0, 1.0)).rotation_difference(out_dir).to_matrix().to_4x4()
         parts.append(add_ellipsoid(
             f"EyeTurret_{tag}",
             (sgn * 1.18, 0.90, 3.74),
-            (0.58, 0.76, 0.56),
+            (0.60, 0.78, 0.62),
             rot_euler=(0.12, sgn * -0.18, sgn * 0.14),
         ))
+        # Continuous raised circular eyelid collar ringing the wide-awake eye!
+        bm_r = bmesh.new()
+        segs_u, segs_v = 28, 12
+        ring_r, tube_r = 0.49, 0.115
+        for iu in range(segs_u):
+            au = (iu / segs_u) * math.tau
+            cu, su = math.cos(au), math.sin(au)
+            for iv in range(segs_v):
+                av = (iv / segs_v) * math.tau
+                cv, sv = math.cos(av), math.sin(av)
+                rr = ring_r + tube_r * cv
+                bm_r.verts.new(Vector((rr * cu, rr * su * 0.94, tube_r * sv * 1.15)))
+        bm_r.verts.ensure_lookup_table()
+        for iu in range(segs_u):
+            iun = (iu + 1) % segs_u
+            for iv in range(segs_v):
+                ivn = (iv + 1) % segs_v
+                v00 = bm_r.verts[iu * segs_v + iv]
+                v10 = bm_r.verts[iun * segs_v + iv]
+                v11 = bm_r.verts[iun * segs_v + ivn]
+                v01 = bm_r.verts[iu * segs_v + ivn]
+                bm_r.faces.new((v00, v10, v11, v01)).smooth = True
+        bmesh.ops.transform(bm_r, matrix=Matrix.Translation(eye_c + out_dir * 0.16) @ rot_eye, verts=bm_r.verts)
+        m_r = bpy.data.meshes.new(f"EyeRing_{tag}")
+        bm_r.to_mesh(m_r)
+        bm_r.free()
+        o_r = bpy.data.objects.new(f"EyeRing_{tag}", m_r)
+        bpy.context.collection.objects.link(o_r)
+        parts.append(o_r)
         parts.append(add_ellipsoid(
             f"SiphonCollar_{tag}",
             (sgn * 1.58, 2.15, 2.34),
@@ -551,14 +583,17 @@ def build_octopus_body_and_sculpt(spines, frames):
     sm.iterations = 10
     bpy.ops.object.modifier_apply(modifier=sm.name)
 
-    # Carve concave eye sockets cleanly inside the sleek integrated brow hoods on Zone 1 (HEAD)!
+    # Carve wide-awake round-oval eye sockets inside the concentric raised rims!
     eye_centers = {}
     for sgn, tag in ((-1.0, "L"), (1.0, "R")):
+        out_dir = Vector((sgn * 0.86, -0.50, 0.04)).normalized()
+        eye_c = Vector((sgn * 1.34, 0.86, 3.72))
+        yaw_z = math.atan2(out_dir.y, out_dir.x)
         cutter = add_ellipsoid(
             f"SocketCut_{tag}",
-            (sgn * 1.54, 0.82, 3.72),
-            (0.48, 0.50, 0.40),
-            rot_euler=(0.0, 0.0, sgn * 0.35),
+            tuple(eye_c + out_dir * 0.26),
+            (0.42, 0.46, 0.43),
+            rot_euler=(0.0, 0.0, yaw_z),
         )
         bm_mod = body.modifiers.new(f"Cut_{tag}", type='BOOLEAN')
         bm_mod.operation = 'DIFFERENCE'
@@ -567,7 +602,7 @@ def build_octopus_body_and_sculpt(spines, frames):
         bpy.context.view_layer.objects.active = body
         bpy.ops.object.modifier_apply(modifier=bm_mod.name)
         bpy.data.objects.remove(cutter, do_unlink=True)
-        eye_centers[tag] = Vector((sgn * 1.36, 0.88, 3.72))
+        eye_centers[tag] = eye_c
 
     # Carve a gentle recessed central mouth/beak star dimple on the underside hub
     beak_cut = add_ellipsoid("BeakCut", (0.0, -0.05, -0.68), (0.38, 0.38, 0.22))
@@ -599,20 +634,19 @@ def build_octopus_body_and_sculpt(spines, frames):
 
 
 def build_eyeballs(eye_centers):
-    """Builds glossy convex reddish-orange eyes matching t_2.5, t_4.0 & t_13.5!"""
+    """Builds wide-awake glossy round-oval octopus eyes cradled inside concentric skin rings
+    matching screenshot_1798795593230.png."""
     bm = bmesh.new()
     for sgn, tag in ((-1.0, "L"), (1.0, "R")):
         c = eye_centers[tag]
-        # Slightly outward-forward pointing sight direction so eyes read clearly from front & side
-        out_dir = Vector((sgn * 0.80, -0.58, 0.08)).normalized()
+        out_dir = Vector((sgn * 0.86, -0.50, 0.04)).normalized()
         rot = Vector((0.0, 0.0, 1.0)).rotation_difference(out_dir).to_matrix().to_4x4()
-        mat = Matrix.Translation(c + out_dir * 0.09) @ rot @ Matrix.Diagonal((0.52, 0.46, 0.52, 1.0))
-        bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=1.0, matrix=mat)
+        mat = Matrix.Translation(c + out_dir * 0.08) @ rot @ Matrix.Diagonal((0.49, 0.46, 0.49, 1.0))
+        bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=18, radius=1.0, matrix=mat)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new("OctopusEyes")
     bm.to_mesh(mesh)
     bm.free()
-    # UV map centered on forward pupil pole for crisp iris + horizontal slit painting!
     uv_layer = mesh.uv_layers.new(name="UVMap")
     for poly in mesh.polygons:
         poly.use_smooth = True
@@ -620,10 +654,10 @@ def build_eyeballs(eye_centers):
             v = mesh.vertices[mesh.loops[li].vertex_index].co
             sgn = -1.0 if v.x < 0.0 else 1.0
             c = eye_centers["L" if sgn < 0 else "R"]
-            out_dir = Vector((sgn * 0.80, -0.58, 0.08)).normalized()
+            out_dir = Vector((sgn * 0.86, -0.50, 0.04)).normalized()
             right = Vector((0.0, 0.0, 1.0)).cross(out_dir).normalized()
             up = out_dir.cross(right).normalized()
-            d = (v - (c + out_dir * 0.09)).normalized()
+            d = (v - (c + out_dir * 0.08)).normalized()
             u = 0.5 + d.dot(right) * 0.5
             w = 0.5 + d.dot(up) * 0.5
             uv_layer.data[li].uv = (u, w)
@@ -992,43 +1026,55 @@ def build_sucker_material(suckers):
 
 
 def build_eye_material(eyes):
-    """Paints glossy tangerine-orange textured iris with a round pitch-black pupil (screenshot_1798546578243.png)."""
-    res = 256
+    """Paints wide-awake alert octopus eye with big glossy round-oval pitch-black pupil,
+    crisp pale-gold concentric iris ring, warm amber-bronze striations, and dark outer rim
+    matching screenshot_1798795593230.png."""
+    res = 512
     img = bpy.data.images.new("octopus_eye", width=res, height=res, alpha=False)
     px = []
     for y in range(res):
         v = (y / (res - 1)) * 2.0 - 1.0
         for x in range(res):
             u = (x / (res - 1)) * 2.0 - 1.0
-            r = math.hypot(u * 1.04, v * 0.96)
+            r = math.hypot(u * 1.0, v * 1.04)
             ang = math.atan2(v, u)
 
-            # Subtle organic radial iris striations + mottled speckling matching reference close-up
-            fib = 0.5 + 0.5 * math.sin(ang * 17.0 + r * 9.0) * 0.55 + 0.5 * math.sin(ang * 29.0 - r * 14.0) * 0.45
-            mottle = 0.88 + 0.22 * (0.5 + 0.5 * math.sin(u * 23.0 + v * 19.0) * math.cos(v * 31.0 - u * 13.0))
+            # Fine organic radial iris striations + subtle mottling
+            fib = (0.5 + 0.5 * math.sin(ang * 26.0 + r * 8.0) * 0.45
+                       + 0.5 * math.sin(ang * 52.0 - r * 14.0) * 0.35
+                       + 0.5 * math.sin(u * 34.0 + math.sin(v * 24.0) * 1.2) * 0.20)
+            mottle = 0.88 + 0.18 * (0.5 + 0.5 * math.sin(u * 21.0 + v * 17.0) * math.cos(v * 29.0 - u * 15.0))
+
+            # Wide-awake warm amber-bronze iris (zero sleepy upper droop shadow!)
             iris_t = clamp01(1.0 - r / 0.72)
+            cr = (0.48 + 0.26 * iris_t) * (0.86 + 0.18 * fib) * mottle
+            cg = (0.35 + 0.22 * iris_t) * (0.84 + 0.20 * fib) * mottle
+            cb = (0.17 + 0.13 * iris_t) * (0.82 + 0.18 * fib) * mottle
 
-            cr = (0.56 + 0.42 * iris_t) * (0.90 + 0.14 * fib) * mottle
-            cg = (0.12 + 0.24 * iris_t) * (0.86 + 0.18 * fib) * mottle
-            cb = (0.02 + 0.04 * iris_t) * (0.88 + 0.12 * fib)
+            # Crisp bright ivory-gold concentric ring framing the big alert black pupil
+            bright_ring = math.exp(-((r - 0.33) / 0.085) ** 2) * 0.44
+            cr = clamp01(cr + bright_ring * 0.86)
+            cg = clamp01(cg + bright_ring * 0.78)
+            cb = clamp01(cb + bright_ring * 0.56)
 
-            # Soft dark burnt-crimson outer rim cradling the iris edge inside the eyelids
-            rim = smoothstep(0.46, 0.76, r)
-            cr = cr * (1.0 - rim * 0.62)
-            cg = cg * (1.0 - rim * 0.74)
-            cb = cb * (1.0 - rim * 0.74)
+            # Dark concentric mid-outer iris crease + espresso outer sclera rim
+            outer_ring = smoothstep(0.45, 0.72, r)
+            cr = cr * (1.0 - outer_ring * 0.80) + 0.06 * (outer_ring * 0.80)
+            cg = cg * (1.0 - outer_ring * 0.82) + 0.04 * (outer_ring * 0.82)
+            cb = cb * (1.0 - outer_ring * 0.84) + 0.03 * (outer_ring * 0.84)
 
-            # Crisp round pitch-black pupil centered in the orange iris!
-            pupil_mask = 1.0 - smoothstep(0.18, 0.23, r)
-            # Subtle dark inner halo right around the pupil edge
-            pupil_halo = (1.0 - smoothstep(0.22, 0.28, r)) * 0.35
-            cr = cr * (1.0 - pupil_halo)
-            cg = cg * (1.0 - pupil_halo)
-            cb = cb * (1.0 - pupil_halo)
+            # Thin subtle bright outer halo matching concentric engraved ring look
+            halo_ring = math.exp(-((r - 0.62) / 0.045) ** 2) * 0.18
+            cr = clamp01(cr + halo_ring * 0.72)
+            cg = clamp01(cg + halo_ring * 0.58)
+            cb = clamp01(cb + halo_ring * 0.36)
 
-            cr = cr * (1.0 - pupil_mask) + 0.012 * pupil_mask
-            cg = cg * (1.0 - pupil_mask) + 0.008 * pupil_mask
-            cb = cb * (1.0 - pupil_mask) + 0.008 * pupil_mask
+            # Big wide-awake glossy pitch-black round-oval pupil (NOT a sleepy narrow slit!)
+            pr = math.hypot(u / 0.255, v / 0.235)
+            pupil_mask = 1.0 - smoothstep(0.92, 1.04, pr)
+            cr = cr * (1.0 - pupil_mask) + 0.008 * pupil_mask
+            cg = cg * (1.0 - pupil_mask) + 0.010 * pupil_mask
+            cb = cb * (1.0 - pupil_mask) + 0.016 * pupil_mask
 
             px.extend((clamp01(cr), clamp01(cg), clamp01(cb), 1.0))
     img.pixels.foreach_set(px)
@@ -1040,8 +1086,9 @@ def build_eye_material(eyes):
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Roughness"].default_value = 0.08
-    bsdf.inputs["Specular IOR Level"].default_value = 0.85
+    bsdf.inputs["Roughness"].default_value = 0.06
+    bsdf.inputs["Metallic"].default_value = 0.24
+    bsdf.inputs["Specular IOR Level"].default_value = 0.92
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])

@@ -31,6 +31,7 @@ import {
     KRAKEN_SCALE,
     SLAM_DURATION,
     createKrakenArmAnimator,
+    createOctopusEyeBlinker,
     evalOctopusBreathPose
 } from './kraken.js';
 
@@ -473,11 +474,13 @@ function applyOctopusMaterialPolish(inst) {
             if (!mat) continue;
             const mName = (mat.name || '').toLowerCase();
             if (mName.includes('eye')) {
-                mat.gloss = 0.94;
-                mat.specular = new Color(0.95, 0.95, 0.98);
+                mat.gloss = 0.96;
+                mat.useMetalness = true;
+                mat.metalness = 0.24;
+                mat.specular = new Color(0.98, 0.95, 0.88);
                 if (mat.diffuseMap) mat.emissiveMap = mat.diffuseMap;
-                mat.emissive = new Color(0.95, 0.45, 0.16);
-                mat.emissiveIntensity = 0.36;
+                mat.emissive = new Color(0.84, 0.70, 0.44);
+                mat.emissiveIntensity = 0.05;
                 mat.update();
             } else if (mName.includes('sucker')) {
                 mat.diffuseVertexColor = true;
@@ -703,6 +706,7 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
                     entry.modelPivot.setLocalEulerAngles(breath.pitchDeg * 0.75, 0, breath.rollDeg * 0.75);
                     entry.modelPivot.setLocalScale(breath.scaleXZ, breath.scaleY, breath.scaleXZ);
                 }
+                entry.eyeBlinker?.update(useClock, actionDef.id === 'rest');
                 armAnimator.update({
                     armChains: entry.armChains,
                     modelPivot: entry.modelPivot,
@@ -821,6 +825,7 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
         const actions = [];
 
         let armChains = null;
+        let eyeBlinker = null;
         if (spec.animMode === 'embedded') {
             const animTracks = (container.animations || []).map((a) => a?.resource).filter((t) => t?.name);
             if (animTracks.length > 0) {
@@ -865,6 +870,7 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
                 chains.push(chain);
             }
             armChains = chains;
+            eyeBlinker = createOctopusEyeBlinker(viewerApp.graphicsDevice, modelEntity);
             for (const pa of spec.proceduralActions) {
                 actionDurations.set(pa.id, pa.duration);
                 actions.push({ id: pa.id, label: pa.label, desc: pa.desc, duration: pa.duration });
@@ -904,6 +910,7 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
             stats,
             rig,
             armChains,
+            eyeBlinker,
             actions,
             actionDurations,
             rawDims: [rawW, rawH, rawD],

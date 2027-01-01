@@ -6,14 +6,17 @@ import {
     CULLFACE_NONE,
     Color,
     Entity,
+    Mat4,
     Mesh,
     MeshInstance,
     PRIMITIVE_TRIANGLES,
     Quat,
     SEMANTIC_COLOR,
+    SEMANTIC_NORMAL,
     SEMANTIC_POSITION,
     SEMANTIC_TEXCOORD0,
     ShaderMaterial,
+    StandardMaterial,
     TYPE_FLOAT32,
     Vec3,
     VertexBuffer,
@@ -336,6 +339,145 @@ export function evalOctopusBreathPose(time) {
         pitchDeg: Math.sin(time * 1.56 - 0.35) * 2.1,
         rollDeg: Math.cos(time * 0.78) * 1.4
     };
+}
+
+/**
+ * Rare calm octopus blink schedule (~once every 12-17s, lasting 0.36s):
+ * stays 100% wide-awake almost all the time, only gently closing both eyelids for a brief rest.
+ */
+export function evalOctopusBlink(time) {
+    const period = 14.5;
+    const cycle = Math.floor(Math.max(0.0, time) / period);
+    const localBase = Math.max(0.0, time) - cycle * period;
+    const jitter = (hash1(cycle * 7.3 + 19.1) * 0.5 + 0.5) * 4.0;
+    const blinkAt = 10.0 + jitter;
+    const dt = localBase - blinkAt;
+    if (dt < 0.0 || dt > 0.36) return 0.0;
+    if (dt < 0.12) return smoothstep(0.0, 0.12, dt);
+    if (dt < 0.19) return 1.0;
+    return 1.0 - smoothstep(0.19, 0.36, dt);
+}
+
+/**
+ * Attaches two lightweight concentric skin-colored upper/lower eyelid caps to the unscaled glTF
+ * root entity so the wide-awake eye stays completely unobscured except during rare slow blinks.
+ */
+export function createOctopusEyeBlinker(device, parentEntity) {
+    if (!device || !parentEntity) return { update() {}, destroy() {} };
+
+    const buildLidMesh = (radius, thStart, thEnd) => {
+        const segU = 18;
+        const segV = 7;
+        const positions = [];
+        const normals = [];
+        const indices = [];
+        for (let iv = 0; iv <= segV; iv++) {
+            const th = thStart + (iv / segV) * (thEnd - thStart);
+            const ct = Math.cos(th), st = Math.sin(th);
+            for (let iu = 0; iu <= segU; iu++) {
+                const ph = -Math.PI * 0.62 + (iu / segU) * (Math.PI * 1.24);
+                const nx = ct * Math.sin(ph);
+                const ny = st;
+                const nz = ct * Math.cos(ph);
+                positions.push(nx * radius, ny * radius * 0.98, nz * radius);
+                normals.push(nx, ny, nz);
+            }
+        }
+        const stride = segU + 1;
+        for (let iv = 0; iv < segV; iv++) {
+            for (let iu = 0; iu < segU; iu++) {
+                const a = iv * stride + iu;
+                const b = a + 1;
+                const c = a + stride;
+                const d = c + 1;
+                indices.push(a, b, d, a, d, c);
+            }
+        }
+        const mesh = new Mesh(device);
+        mesh.setPositions(positions);
+        mesh.setNormals(normals);
+        mesh.setIndices(indices);
+        mesh.update();
+        return mesh;
+    };
+
+    const lidMat = new StandardMaterial();
+    lidMat.diffuse = new Color(0.68, 0.36, 0.19);
+    lidMat.specular = new Color(0.28, 0.16, 0.10);
+    lidMat.gloss = 0.26;
+    lidMat.useMetalness = true;
+    lidMat.metalness = 0.02;
+    lidMat.emissive = new Color(0.26, 0.13, 0.06);
+    lidMat.emissiveIntensity = 0.22;
+    lidMat.cull = CULLFACE_NONE;
+    lidMat.update();
+
+    const upperMesh = buildLidMesh(0.516, -0.06, Math.PI * 0.55);
+    const lowerMesh = buildLidMesh(0.512, -Math.PI * 0.55, 0.06);
+    const pairs = [];
+    const basisMat = new Mat4();
+    const basisQuat = new Quat();
+
+    for (const sgn of [-1.0, 1.0]) {
+        // Blender (sgn*1.34, 0.86, 3.72) + out_dir*(0.08) -> glTF (x, z, -y)
+        const od = new Vec3(sgn * 0.86, 0.04, 0.50).normalize();
+        const cx = sgn * 1.34 + od.x * 0.08;
+        const cy = 3.72 + od.y * 0.08;
+        const cz = -0.86 + od.z * 0.08;
+        const right = new Vec3().cross(Vec3.UP, od).normalize();
+        const up = new Vec3().cross(od, right).normalize();
+        basisMat.set([
+            right.x, right.y, right.z, 0,
+            up.x, up.y, up.z, 0,
+            od.x, od.y, od.z, 0,
+            0, 0, 0, 1
+        ]);
+        basisQuat.setFromMat4(basisMat);
+
+        const pivot = new Entity(`OctopusEyeLidPivot_${sgn < 0 ? 'L' : 'R'}`);
+        pivot.setLocalPosition(cx, cy, cz);
+        pivot.setLocalRotation(basisQuat);
+        parentEntity.addChild(pivot);
+
+        const upper = new Entity('UpperLid');
+        upper.addComponent('render', {
+            meshInstances: [new MeshInstance(upperMesh, lidMat)],
+            castShadows: false,
+            receiveShadows: false
+        });
+        upper.enabled = false;
+        pivot.addChild(upper);
+
+        const lower = new Entity('LowerLid');
+        lower.addComponent('render', {
+            meshInstances: [new MeshInstance(lowerMesh, lidMat)],
+            castShadows: false,
+            receiveShadows: false
+        });
+        lower.enabled = false;
+        pivot.addChild(lower);
+
+        pairs.push({ pivot, upper, lower });
+    }
+
+    const update = (time, forceOpen = false) => {
+        const amt = forceOpen ? 0.0 : evalOctopusBlink(time);
+        const visible = amt > 0.002;
+        for (const p of pairs) {
+            p.upper.enabled = visible;
+            p.lower.enabled = visible;
+            if (visible) {
+                p.upper.setLocalEulerAngles(-96.0 + amt * 108.0, 0.0, 0.0);
+                p.lower.setLocalEulerAngles(96.0 - amt * 106.0, 0.0, 0.0);
+            }
+        }
+    };
+
+    const destroy = () => {
+        for (const p of pairs) p.pivot.destroy();
+    };
+
+    return { update, destroy };
 }
 
 export function evalIdleArmJoint(armIdx, jointIdx, nJoints, time) {
@@ -1092,6 +1234,7 @@ export function createKraken(app, options = {}) {
 
     let skinMat = null;
     let eyeMat = null;
+    let eyeBlinker = null;
     let suckerMat = null;
     let armChains = null; // 8 arrays of 6 { entity, parent, qRest }
     let loaded = false;
@@ -1131,11 +1274,13 @@ export function createKraken(app, options = {}) {
                     if (!mat) continue;
                     const mName = (mat.name || '').toLowerCase();
                     if (mName.includes('eye')) {
-                        mat.gloss = 0.94;
-                        mat.specular = new Color(0.95, 0.95, 0.98);
+                        mat.gloss = 0.96;
+                        mat.useMetalness = true;
+                        mat.metalness = 0.24;
+                        mat.specular = new Color(0.98, 0.95, 0.88);
                         if (mat.diffuseMap) mat.emissiveMap = mat.diffuseMap;
-                        mat.emissive = new Color(0.95, 0.45, 0.16);
-                        mat.emissiveIntensity = 0.50;
+                        mat.emissive = new Color(0.84, 0.70, 0.44);
+                        mat.emissiveIntensity = 0.08;
                         mat.update();
                         eyeMat = mat;
                     } else if (mName.includes('sucker')) {
@@ -1160,6 +1305,7 @@ export function createKraken(app, options = {}) {
                     }
                 }
             }
+            eyeBlinker = createOctopusEyeBlinker(app.graphicsDevice, inst);
             loaded = true;
         })
         .catch((err) => {
@@ -1294,6 +1440,7 @@ export function createKraken(app, options = {}) {
             }
 
             // Animate all 8 rigged bone chains with shared non-periodic C2 springs & anti-crossing repulsion!
+            if (eyeBlinker) eyeBlinker.update(time, false);
             if (armChains) {
                 armAnimator.update({ armChains, modelPivot, time, dt, slamSlots, slamDur: SLAM_DURATION });
                 const modelRot = modelPivot.getRotation();
@@ -1360,7 +1507,7 @@ export function createKraken(app, options = {}) {
             stormKey.light.intensity = (0.90 + flash * 3.0) * riseT * (1.0 - uwBlend);
             lightningRim.light.intensity = (0.60 + flash * 5.2) * riseT * (1.0 - uwBlend);
             if (skinMat) skinMat.emissiveIntensity = (0.04 + flash * 0.28) * (1.0 - uwBlend);
-            if (eyeMat) eyeMat.emissiveIntensity = (0.48 + flash * 0.90) * (1.0 - uwBlend);
+            if (eyeMat) eyeMat.emissiveIntensity = (0.08 + flash * 0.28) * (1.0 - uwBlend);
             if (suckerMat) suckerMat.emissiveIntensity = (0.10 + flash * 0.40) * (1.0 - uwBlend);
 
             foamMat.setParameter('uKrakenPos', [curX, 0.0, curZ]);
