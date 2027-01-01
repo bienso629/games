@@ -30,9 +30,8 @@ import {
     BONES_PER_ARM,
     KRAKEN_SCALE,
     SLAM_DURATION,
-    evalIdleArmJoint,
-    evalOctopusBreathPose,
-    evalSlamJointDeg
+    createKrakenArmAnimator,
+    evalOctopusBreathPose
 } from './kraken.js';
 
 export const CHARACTER_CATALOG = [
@@ -489,8 +488,8 @@ function applyOctopusMaterialPolish(inst) {
                 mat.update();
             } else {
                 mat.diffuse = new Color(0.94, 0.84, 0.76);
-                mat.gloss = 0.36;
-                mat.bumpiness = 0.85;
+                mat.gloss = 0.26;
+                mat.bumpiness = 0.55;
                 mat.useMetalness = true;
                 mat.metalness = 0.04;
                 if (mat.diffuseMap) mat.emissiveMap = mat.diffuseMap;
@@ -532,8 +531,10 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
     let activeId = CHARACTER_CATALOG[0].id;
     let activeAction = null;
     let procClock = 0.0;
+    let animClock = 0.0; // Unbounded clock so swim-idle wanders organically without repeating loops!
     let isScrubbing = false;
     let loadToken = 0;
+    const armAnimator = createKrakenArmAnimator();
 
     const loadedCache = new Map(); // id -> entry
     const fileSizeCache = new Map();
@@ -687,60 +688,31 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
                     timeEl.textContent = dur > 0 ? `${procClock.toFixed(2)} / ${dur.toFixed(2)}s` : 'Tư thế gốc';
                 }
 
-                // Drive octopus mantle breath + arm rig directly using shared kraken.js C2 math
+                // Drive octopus mantle breath + arm rig directly using shared non-periodic C2 springs & anti-crossing repulsion!
+                if (playing && !isScrubbing && dur > 0) {
+                    animClock += safeDt * playSpeed;
+                }
+                const useClock = (actionDef.id === 'swim-idle' && playing && !isScrubbing) ? animClock : procClock;
                 if (actionDef.id === 'rest') {
                     entry.modelPivot.setLocalPosition(0, 0, 0);
                     entry.modelPivot.setLocalEulerAngles(0, 0, 0);
                     entry.modelPivot.setLocalScale(1, 1, 1);
                 } else {
-                    const breath = evalOctopusBreathPose(procClock);
+                    const breath = evalOctopusBreathPose(useClock);
                     entry.modelPivot.setLocalPosition(0, breath.heaveNorm * 0.45, 0);
                     entry.modelPivot.setLocalEulerAngles(breath.pitchDeg * 0.75, 0, breath.rollDeg * 0.75);
                     entry.modelPivot.setLocalScale(breath.scaleXZ, breath.scaleY, breath.scaleXZ);
                 }
-                const modelRot = entry.modelPivot.getRotation();
-                modelRot.transformVector(Vec3.UP, tmpYawWorld);
-                tmpYawWorld.normalize();
-
-                for (let i = 0; i < entry.armChains.length; i++) {
-                    const chain = entry.armChains[i];
-                    if (chain.length === 0) continue;
-                    const sp = ARM_SPECS[i];
-                    tmpDirLocal.set(sp.dir[0], 0, sp.dir[2]).normalize();
-                    tmpLiftLocal.set(-tmpDirLocal.z, 0, tmpDirLocal.x);
-                    modelRot.transformVector(tmpLiftLocal, tmpLiftWorld);
-                    tmpLiftWorld.normalize();
-                    modelRot.transformVector(tmpDirLocal, tmpSideWorld);
-                    qParent.copy(chain[0].parent.getRotation()).normalize();
-
-                    for (let j = 0; j < chain.length; j++) {
-                        const b = chain[j];
-                        if (actionDef.id === 'rest') {
-                            b.entity.setLocalRotation(b.qRest);
-                            continue;
-                        }
-                        const idle = evalIdleArmJoint(i, j, chain.length, procClock);
-                        let yawAmt = idle.yawDeg;
-                        let pitchAmt = idle.pitchDeg;
-                        let twistAmt = idle.twistDeg;
-                        if (actionDef.id === 'slam' && (i === 2 || i === 3)) {
-                            const phase = (procClock + (i === 3 ? dur * 0.35 : 0)) % dur;
-                            pitchAmt = idle.pitchDeg * 0.25 + evalSlamJointDeg(phase, j, chain.length);
-                            yawAmt *= 0.35;
-                            twistAmt *= 0.45;
-                        }
-                        qYaw.setFromAxisAngle(tmpYawWorld, yawAmt);
-                        qLift.setFromAxisAngle(tmpLiftWorld, pitchAmt);
-                        qTwist.setFromAxisAngle(tmpSideWorld, twistAmt);
-                        qDelta.mul2(qLift, qYaw).mul(qTwist);
-                        qTmp.mul2(qParent, b.qRest);
-                        qOut.mul2(qDelta, qTmp).normalize();
-                        qParentInv.copy(qParent).invert();
-                        qLocal.mul2(qParentInv, qOut).normalize();
-                        b.entity.setLocalRotation(qLocal);
-                        qParent.copy(qOut);
-                    }
-                }
+                armAnimator.update({
+                    armChains: entry.armChains,
+                    modelPivot: entry.modelPivot,
+                    time: useClock,
+                    dt: playing && !isScrubbing ? safeDt * playSpeed : 0.0,
+                    slamAction: actionDef.id === 'slam',
+                    slamDur: dur || SLAM_DURATION,
+                    rest: actionDef.id === 'rest',
+                    snap: isScrubbing || !playing
+                });
             }
 
             if (skeletonOverlay) {
@@ -1119,6 +1091,7 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
             entry.modelEntity.anim.baseLayer.activeStateCurrentTime = t;
         } else {
             procClock = t;
+            animClock = t;
         }
     });
     speedEl.addEventListener('input', () => {

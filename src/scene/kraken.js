@@ -46,113 +46,113 @@ export const ARM_SPECS = [
     {
         name: 'FR',
         index: 0,
-        dir: [0.4063, 0, 0.9137],
+        dir: [0.5686, 0, 0.8226],
         samples: [
-            { s: 0, x: 0.55, y: 0, z: 0.78, r: 0.905 },
-            { s: 0.168, x: 1.638, y: -1.249, z: 2.629, r: 0.714 },
-            { s: 0.336, x: 2.258, y: -3.016, z: 4.335, r: 0.548 },
-            { s: 0.505, x: 1.788, y: -3.609, z: 4.093, r: 0.404 },
-            { s: 0.673, x: 1.094, y: -2.845, z: 1.834, r: 0.277 },
-            { s: 0.841, x: 0.547, y: -2.894, z: -0.079, r: 0.169 },
-            { s: 1, x: 0.176, y: -3.607, z: -1.081, r: 0.043 }
+            { s: 0, x: 0.55, y: 0, z: 0.78, r: 0.858 },
+            { s: 0.168, x: 1.556, y: -0.653, z: 2.077, r: 0.686 },
+            { s: 0.336, x: 2.435, y: -1.354, z: 3.439, r: 0.534 },
+            { s: 0.505, x: 3.111, y: -1.919, z: 4.963, r: 0.402 },
+            { s: 0.673, x: 3.201, y: -1.747, z: 6.676, r: 0.285 },
+            { s: 0.841, x: 2.711, y: -0.665, z: 7.948, r: 0.185 },
+            { s: 1, x: 2.167, y: 0.834, z: 8.38, r: 0.081 }
         ]
     },
     {
         name: 'FL',
         index: 1,
-        dir: [-0.3009, 0, 0.9537],
+        dir: [-0.2984, 0, 0.9544],
         samples: [
-            { s: 0, x: -0.55, y: 0, z: 0.78, r: 0.905 },
-            { s: 0.168, x: -1.168, y: -0.676, z: 2.69, r: 0.713 },
-            { s: 0.336, x: -1.897, y: -1.711, z: 4.971, r: 0.546 },
-            { s: 0.505, x: -2.383, y: -2.551, z: 7.272, r: 0.401 },
-            { s: 0.673, x: -2.322, y: -2.541, z: 9.088, r: 0.274 },
-            { s: 0.841, x: -1.971, y: -1.745, z: 10.693, r: 0.165 },
-            { s: 1, x: -2.061, y: -1.257, z: 9.859, r: 0.041 }
+            { s: 0, x: -0.55, y: 0, z: 0.78, r: 0.835 },
+            { s: 0.168, x: -1.187, y: -0.844, z: 2.747, r: 0.668 },
+            { s: 0.336, x: -1.839, y: -1.662, z: 4.719, r: 0.52 },
+            { s: 0.505, x: -2.058, y: -2.089, z: 6.889, r: 0.391 },
+            { s: 0.673, x: -2.354, y: -1.808, z: 9.071, r: 0.279 },
+            { s: 0.841, x: -2.913, y: -0.689, z: 10.889, r: 0.181 },
+            { s: 1, x: -3.202, y: 1.235, z: 11.588, r: 0.079 }
         ]
     },
     {
         name: 'MFR',
         index: 2,
-        dir: [0.6162, 0, -0.7876],
+        dir: [0.9538, 0, 0.3006],
         samples: [
-            { s: 0, x: 0.76, y: -0.22, z: 0.1, r: 1.021 },
-            { s: 0.168, x: 3.226, y: -0.352, z: -1.739, r: 0.806 },
-            { s: 0.336, x: 4.354, y: -0.357, z: -4.133, r: 0.618 },
-            { s: 0.505, x: 4.481, y: -0.417, z: -6.017, r: 0.455 },
-            { s: 0.673, x: 4.046, y: 0.168, z: -6.991, r: 0.313 },
-            { s: 0.841, x: 3.738, y: 1.363, z: -7.067, r: 0.191 },
-            { s: 1, x: 4.113, y: 0.691, z: -6.318, r: 0.049 }
+            { s: 0, x: 0.76, y: -0.14, z: 0.1, r: 0.974 },
+            { s: 0.168, x: 2.632, y: -0.74, z: 0.757, r: 0.778 },
+            { s: 0.336, x: 4.516, y: -1.373, z: 1.345, r: 0.604 },
+            { s: 0.505, x: 6.532, y: -1.749, z: 1.361, r: 0.453 },
+            { s: 0.673, x: 8.379, y: -1.358, z: 0.571, r: 0.32 },
+            { s: 0.841, x: 9.604, y: -0.112, z: -0.489, r: 0.205 },
+            { s: 1, x: 9.759, y: 1.656, z: -1.244, r: 0.088 }
         ]
     },
     {
         name: 'MFL',
         index: 3,
-        dir: [-0.6775, 0, 0.7355],
+        dir: [-0.7884, 0, 0.6152],
         samples: [
-            { s: 0, x: -0.76, y: -0.05, z: 0.15, r: 0.882 },
-            { s: 0.168, x: -3.088, y: -0.637, z: 2.232, r: 0.696 },
-            { s: 0.336, x: -4.805, y: -1.64, z: 4.443, r: 0.534 },
-            { s: 0.505, x: -5.748, y: -2.04, z: 5.936, r: 0.393 },
-            { s: 0.673, x: -6.136, y: -1.431, z: 6.473, r: 0.27 },
-            { s: 0.841, x: -6.414, y: -0.217, z: 6.435, r: 0.165 },
-            { s: 1, x: -6.079, y: -0.978, z: 5.987, r: 0.042 }
+            { s: 0, x: -0.76, y: -0.08, z: 0.15, r: 0.812 },
+            { s: 0.168, x: -2.334, y: -0.64, z: 1.381, r: 0.651 },
+            { s: 0.336, x: -3.905, y: -1.264, z: 2.585, r: 0.508 },
+            { s: 0.505, x: -5.383, y: -1.657, z: 3.976, r: 0.384 },
+            { s: 0.673, x: -6.784, y: -1.166, z: 5.386, r: 0.274 },
+            { s: 0.841, x: -7.958, y: 0.327, z: 6.127, r: 0.18 },
+            { s: 1, x: -8.364, y: 2.194, z: 5.865, r: 0.081 }
         ]
     },
     {
         name: 'MBR',
         index: 4,
-        dir: [0.3251, 0, -0.9457],
+        dir: [0.8231, 0, -0.568],
         samples: [
-            { s: 0, x: 0.72, y: -0.12, z: -0.42, r: 0.858 },
-            { s: 0.168, x: 1.372, y: -0.636, z: -1.949, r: 0.678 },
-            { s: 0.336, x: 1.926, y: -1.188, z: -3.791, r: 0.519 },
-            { s: 0.505, x: 2.197, y: -1.796, z: -5.332, r: 0.382 },
-            { s: 0.673, x: 2.081, y: -2.454, z: -5.952, r: 0.262 },
-            { s: 0.841, x: 1.691, y: -3.105, z: -5.309, r: 0.159 },
-            { s: 1, x: 1.161, y: -4.098, z: -4.847, r: 0.04 }
+            { s: 0, x: 0.72, y: -0.14, z: -0.42, r: 0.812 },
+            { s: 0.168, x: 2.175, y: -0.798, z: -1.356, r: 0.65 },
+            { s: 0.336, x: 3.589, y: -1.429, z: -2.368, r: 0.507 },
+            { s: 0.505, x: 4.956, y: -1.82, z: -3.545, r: 0.382 },
+            { s: 0.673, x: 6.252, y: -1.505, z: -4.802, r: 0.273 },
+            { s: 0.841, x: 7.624, y: -0.576, z: -5.581, r: 0.178 },
+            { s: 1, x: 9.077, y: 0.324, z: -5.352, r: 0.079 }
         ]
     },
     {
         name: 'MBL',
         index: 5,
-        dir: [-0.9531, 0, 0.3027],
+        dir: [-0.9871, 0, -0.1599],
         samples: [
-            { s: 0, x: -0.72, y: -0.12, z: -0.42, r: 0.835 },
-            { s: 0.168, x: -2.028, y: -1.121, z: -0.576, r: 0.659 },
-            { s: 0.336, x: -2.713, y: -2.232, z: 0.024, r: 0.506 },
-            { s: 0.505, x: -2.417, y: -2.841, z: 1.107, r: 0.372 },
-            { s: 0.673, x: -1.666, y: -2.724, z: 1.919, r: 0.255 },
-            { s: 0.841, x: -0.707, y: -2.141, z: 2.474, r: 0.155 },
-            { s: 1, x: -0.563, y: -1.342, z: 1.656, r: 0.039 }
+            { s: 0, x: -0.72, y: -0.12, z: -0.42, r: 0.789 },
+            { s: 0.168, x: -2.484, y: -0.771, z: -0.726, r: 0.632 },
+            { s: 0.336, x: -4.254, y: -1.409, z: -1.024, r: 0.493 },
+            { s: 0.505, x: -6.109, y: -1.767, z: -0.957, r: 0.372 },
+            { s: 0.673, x: -7.819, y: -1.333, z: -0.312, r: 0.266 },
+            { s: 0.841, x: -8.923, y: -0.082, z: 0.55, r: 0.174 },
+            { s: 1, x: -9.022, y: 1.564, z: 1.208, r: 0.078 }
         ]
     },
     {
         name: 'BR',
         index: 6,
-        dir: [0.1358, 0, -0.9907],
+        dir: [0.2456, 0, -0.9694],
         samples: [
-            { s: 0, x: 0.54, y: -0.12, z: -0.8, r: 0.812 },
-            { s: 0.168, x: 0.529, y: -1.009, z: -1.45, r: 0.641 },
-            { s: 0.336, x: 0.724, y: -1.967, z: -2.367, r: 0.492 },
-            { s: 0.505, x: 0.917, y: -2.832, z: -3.236, r: 0.362 },
-            { s: 0.673, x: 0.929, y: -3.439, z: -3.451, r: 0.248 },
-            { s: 0.841, x: 0.711, y: -3.685, z: -2.309, r: 0.151 },
-            { s: 1, x: 0.569, y: -4.546, z: -1.426, r: 0.038 }
+            { s: 0, x: 0.54, y: -0.12, z: -0.8, r: 0.766 },
+            { s: 0.168, x: 0.89, y: -0.938, z: -2.154, r: 0.614 },
+            { s: 0.336, x: 1.252, y: -1.655, z: -3.559, r: 0.48 },
+            { s: 0.505, x: 1.472, y: -1.979, z: -5.115, r: 0.363 },
+            { s: 0.673, x: 1.307, y: -1.424, z: -6.596, r: 0.26 },
+            { s: 0.841, x: 0.877, y: -0.177, z: -7.498, r: 0.172 },
+            { s: 1, x: 0.423, y: 1.266, z: -7.574, r: 0.078 }
         ]
     },
     {
         name: 'BL',
         index: 7,
-        dir: [-0.2074, 0, -0.9783],
+        dir: [-0.6106, 0, -0.792],
         samples: [
-            { s: 0, x: -0.54, y: -0.12, z: -0.8, r: 0.812 },
-            { s: 0.168, x: -0.664, y: -0.943, z: -1.469, r: 0.641 },
-            { s: 0.336, x: -0.876, y: -1.906, z: -2.384, r: 0.492 },
-            { s: 0.505, x: -0.942, y: -2.784, z: -3.194, r: 0.362 },
-            { s: 0.673, x: -0.793, y: -3.37, z: -3.344, r: 0.248 },
-            { s: 0.841, x: -0.526, y: -3.625, z: -2.478, r: 0.151 },
-            { s: 1, x: -0.17, y: -3.14, z: -1.426, r: 0.038 }
+            { s: 0, x: -0.54, y: -0.12, z: -0.8, r: 0.766 },
+            { s: 0.168, x: -1.43, y: -0.867, z: -1.972, r: 0.614 },
+            { s: 0.336, x: -2.359, y: -1.548, z: -3.152, r: 0.48 },
+            { s: 0.505, x: -3.226, y: -1.882, z: -4.499, r: 0.363 },
+            { s: 0.673, x: -3.634, y: -1.353, z: -5.972, r: 0.26 },
+            { s: 0.841, x: -3.56, y: -0.095, z: -7.001, r: 0.172 },
+            { s: 1, x: -3.246, y: 1.401, z: -7.196, r: 0.078 }
         ]
     }
 ];
@@ -269,18 +269,51 @@ export function evalSlamJointDeg(elapsed, jointIdx, nJoints = BONES_PER_ARM) {
          + airWave;
 }
 
-// Independent organic motion profiles per arm for normal underwater swimming/undulating
-// (desynchronized traveling S-waves + continuous curl/uncurl breathing inspired by Normal_movement_of_an_octopus).
+// Smooth quintic-Hermite C2 deterministic value noise (non-periodic organic wandering motion!)
+function hash1(n) {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return (s - Math.floor(s)) * 2.0 - 1.0;
+}
+
+function valueNoise1D(x, seed = 0.0) {
+    const i = Math.floor(x);
+    const f = x - i;
+    const u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    return hash1(i + seed * 37.3) * (1.0 - u) + hash1(i + 1 + seed * 37.3) * u;
+}
+
+function fbm1D(x, seed = 0.0) {
+    return valueNoise1D(x, seed) * 0.58
+         + valueNoise1D(x * 1.93 + 11.7, seed + 17.3) * 0.28
+         + valueNoise1D(x * 3.41 + 29.1, seed + 41.9) * 0.14;
+}
+
+// Independent wandering profiles calibrated to the balanced fanned rest-pose skirt
+// (all 8 arms evenly spaced 36°-49° with tipY=+0.32..+2.19m) so ALL 8 tentacles drift gracefully
+// at natural level/downward heights with zero arm buried beneath neighbors or curling onto the head!
 const ARM_IDLE_PROFILES = [
-    { p1: 0.00, p2: 1.30, pc: 0.40, sYaw: 0.88, sPit: 0.76, sCurl: 0.48, sTwi: 0.84, biasYaw:  1.0, curlAmp: 16.5, pitchBias: -0.8 },
-    { p1: 2.15, p2: 0.65, pc: 3.10, sYaw: 0.98, sPit: 0.84, sCurl: 0.43, sTwi: 0.94, biasYaw: -1.0, curlAmp: 17.5, pitchBias: -0.6 },
-    { p1: 1.42, p2: 4.10, pc: 1.85, sYaw: 0.82, sPit: 0.71, sCurl: 0.53, sTwi: 0.78, biasYaw:  1.0, curlAmp: 18.0, pitchBias: -0.6 },
-    { p1: 4.05, p2: 2.75, pc: 5.05, sYaw: 1.02, sPit: 0.80, sCurl: 0.46, sTwi: 0.98, biasYaw: -1.0, curlAmp: 18.0, pitchBias: -0.6 },
-    { p1: 2.95, p2: 5.20, pc: 0.95, sYaw: 0.86, sPit: 0.86, sCurl: 0.40, sTwi: 0.82, biasYaw:  1.0, curlAmp: 17.0, pitchBias: -0.8 },
-    { p1: 5.30, p2: 1.80, pc: 4.20, sYaw: 0.96, sPit: 0.74, sCurl: 0.50, sTwi: 0.92, biasYaw: -1.0, curlAmp: 17.5, pitchBias: -0.8 },
-    { p1: 0.85, p2: 3.45, pc: 2.40, sYaw: 0.78, sPit: 0.68, sCurl: 0.39, sTwi: 0.80, biasYaw:  1.0, curlAmp: 16.0, pitchBias: -3.2 },
-    { p1: 3.60, p2: 0.20, pc: 5.75, sYaw: 0.92, sPit: 0.82, sCurl: 0.44, sTwi: 0.88, biasYaw: -1.0, curlAmp: 16.0, pitchBias: -4.0 }
+    { seed: 11.3, p1: 0.00, p2: 1.30, pc: 0.40, sYaw: 0.91, sPit: 0.83, sCurl: 0.57, sTwi: 0.79, biasYaw:  1.0, curlAmp: 12.2, pitchBias: -2.4, tipDrop: -3.4 },
+    { seed: 29.7, p1: 2.15, p2: 0.65, pc: 3.10, sYaw: 1.07, sPit: 0.94, sCurl: 0.51, sTwi: 0.89, biasYaw: -1.0, curlAmp: 12.4, pitchBias: -2.6, tipDrop: -3.9 },
+    { seed: 47.1, p1: 1.42, p2: 2.35, pc: 1.85, sYaw: 0.85, sPit: 0.79, sCurl: 0.63, sTwi: 0.73, biasYaw:  1.0, curlAmp: 12.2, pitchBias: -2.8, tipDrop: -4.2 },
+    { seed: 61.9, p1: 4.05, p2: 2.75, pc: 5.05, sYaw: 1.13, sPit: 0.88, sCurl: 0.55, sTwi: 0.97, biasYaw: -1.0, curlAmp: 12.2, pitchBias: -3.1, tipDrop: -4.6 },
+    { seed: 79.3, p1: 2.95, p2: 5.20, pc: 0.95, sYaw: 0.93, sPit: 0.98, sCurl: 0.49, sTwi: 0.81, biasYaw:  1.0, curlAmp: 12.2, pitchBias: -2.2, tipDrop: -3.0 },
+    { seed: 97.7, p1: 5.30, p2: 1.80, pc: 4.20, sYaw: 1.04, sPit: 0.81, sCurl: 0.61, sTwi: 0.91, biasYaw: -1.0, curlAmp: 12.0, pitchBias: -2.7, tipDrop: -4.1 },
+    { seed: 113.1, p1: 0.85, p2: 3.45, pc: 2.40, sYaw: 0.87, sPit: 0.77, sCurl: 0.47, sTwi: 0.75, biasYaw:  1.0, curlAmp: 12.2, pitchBias: -2.5, tipDrop: -3.7 },
+    { seed: 131.9, p1: 3.60, p2: 0.20, pc: 5.75, sYaw: 1.01, sPit: 0.91, sCurl: 0.53, sTwi: 0.86, biasYaw: -1.0, curlAmp: 12.2, pitchBias: -2.6, tipDrop: -3.8 }
 ];
+
+// Rest-pose horizontal angles (rad) in glTF XZ plane so anti-crossing repulsion steers arms smoothly
+// back into their own radial lanes instead of ducking permanently beneath neighbors!
+const ARM_REST_ANGLES = ARM_SPECS.map((sp) => Math.atan2(sp.dir[2], sp.dir[0]));
+
+function stepCritSpring(cur, vel, target, omega, dt) {
+    const exp = Math.exp(-omega * dt);
+    const diff = cur - target;
+    const temp = (vel + omega * diff) * dt;
+    const nextVel = (vel - omega * temp) * exp;
+    const nextPos = target + (diff + temp) * exp;
+    return [nextPos, nextVel];
+}
 
 /**
  * Computes normal underwater idle motion (degrees) for one bone of one arm:
@@ -308,28 +341,248 @@ export function evalOctopusBreathPose(time) {
 export function evalIdleArmJoint(armIdx, jointIdx, nJoints, time) {
     const pr = ARM_IDLE_PROFILES[armIdx % ARM_IDLE_PROFILES.length];
     const f = nJoints > 1 ? jointIdx / (nJoints - 1) : 0.0;
-    const rootEase = 0.14 + 0.86 * smootherstep(0.0, 0.28, f);
-    const midBell = Math.exp(-Math.pow((f - 0.50) / 0.32, 2.0));
-    const tipEnv = smootherstep(0.32, 0.84, f);
-    const flowEnv = (0.30 + 0.70 * Math.pow(f, 0.76)) * rootEase;
+    const rootEase = 0.22 + 0.78 * smootherstep(0.0, 0.26, f);
+    const bodyFlex = 0.50 + 0.50 * Math.pow(f, 0.62);
+    const midBell = Math.exp(-Math.pow((f - 0.45) / 0.40, 2.0));
+    const tipEnv = smootherstep(0.18, 0.96, f);
+    const flowEnv = bodyFlex * rootEase;
 
-    const yawWave1 = Math.sin(time * pr.sYaw - f * 4.0 + pr.p1) * 7.8;
-    const yawWave2 = Math.sin(time * (pr.sYaw * 1.38) - f * 5.6 + pr.p2) * 2.6;
-    const yawDrift = Math.sin(time * (pr.sCurl * 0.62) + pr.pc) * 3.8 * pr.biasYaw * midBell;
-    const yawDeg = (yawWave1 + yawWave2) * flowEnv + yawDrift;
+    // Non-periodic smooth wandering warps so arms change tempo, reach & curl organically over time
+    const speedWarp = fbm1D(time * 0.14, pr.seed + 3.1) * 0.95;
+    const reachMood = fbm1D(time * 0.21, pr.seed + 13.7);
+    const liftMood = fbm1D(time * 0.24, pr.seed + 27.3);
 
-    const archWave = Math.sin(time * pr.sPit - f * 3.8 + pr.p2) * (5.8 * midBell + 2.4 * rootEase);
-    const ripple = Math.cos(time * (pr.sPit * 1.42) - f * 5.4 + pr.p1) * 2.0 * flowEnv;
-    const curlPhase = 0.5 + 0.5 * Math.sin(time * pr.sCurl - f * 2.0 + pr.pc);
-    const curlDeg = (3.5 - curlPhase * (3.5 + pr.curlAmp)) * tipEnv;
-    const pitchDeg = archWave + ripple + curlDeg + pr.pitchBias * rootEase;
+    // Broad organic lateral sway soft-clamped via tanh so arms stay gracefully in their own lanes
+    const yawTrav = Math.sin(time * pr.sYaw + speedWarp - f * 2.5 + pr.p1) * 0.58
+                  + fbm1D(time * 0.44 - f * 0.75, pr.seed + 39.1) * 0.72;
+    const yawRaw = (yawTrav * 5.2 * flowEnv) + (reachMood * 2.2 * pr.biasYaw * midBell);
+    const yawDeg = Math.tanh(yawRaw / 4.2) * 4.2;
 
-    const twistDeg = (
-        Math.sin(time * pr.sTwi - f * 3.4 + pr.p1 * 1.3) * 6.4 +
-        Math.cos(time * (pr.sTwi * 0.58) + pr.pc) * 3.0
-    ) * (0.20 + 0.80 * smootherstep(0.08, 0.74, f));
+    // Downward-draping neutral horizon countering baked upward rest curls (MFR/MFL/FL):
+    // arms flow softly level/downward in water and never flip backward onto the mantle/head!
+    const archTrav = Math.sin(time * pr.sPit + speedWarp * 0.85 - f * 2.3 + pr.p2) * 0.62
+                   + fbm1D(time * 0.44 - f * 0.70, pr.seed + 51.9) * 0.78;
+    const archWave = (archTrav * 4.2 + liftMood * 1.4) * flowEnv;
+    const curlSig = Math.tanh((
+        Math.sin(time * pr.sCurl + speedWarp * 0.7 - f * 1.45 + pr.pc) * 0.92 +
+        fbm1D(time * 0.42 - f * 0.80, pr.seed + 67.3) * 0.90
+    ) * 1.40);
+    // Negative-centered curl keeps tips draping softly downward & curling horizontally (zero forehead slaps!)
+    const curlDeg = (pr.tipDrop - pr.curlAmp * 0.22 + curlSig * pr.curlAmp * 0.88) * tipEnv;
+    const pitchDeg = archWave + curlDeg + pr.pitchBias * rootEase;
+
+    const twistRaw = Math.sin(time * pr.sTwi + speedWarp * 0.6 - f * 2.4 + pr.p1 * 1.3) * 0.55
+                   + fbm1D(time * 0.41 - f * 0.65, pr.seed + 83.7) * 0.65;
+    const twistDeg = twistRaw * 5.2 * (0.20 + 0.80 * smootherstep(0.08, 0.76, f));
 
     return { yawDeg, pitchDeg, twistDeg };
+}
+
+/**
+ * Shared critically-damped hydrodynamic arm rig animator with real-time 8-arm proximity repulsion:
+ * - Used identically by both the ocean Kraken and the Character Viewer (zero duplicated bone math!).
+ * - Keeps arms sliding smoothly around neighbors instead of ducking underneath or overlapping.
+ * - Drives all 112 tentacle bones with silky C2 2nd-order angular springs (base leads, whip tip lags).
+ */
+export function createKrakenArmAnimator() {
+    const nArms = ARM_SPECS.length;
+    const count = nArms * BONES_PER_ARM;
+    const sprYaw = new Float32Array(count);
+    const sprYawV = new Float32Array(count);
+    const sprPit = new Float32Array(count);
+    const sprPitV = new Float32Array(count);
+    const sprTwi = new Float32Array(count);
+    const sprTwiV = new Float32Array(count);
+    const sepYaw = new Float32Array(nArms);
+    const sepYawV = new Float32Array(nArms);
+    const sepPit = new Float32Array(nArms);
+    const sepPitV = new Float32Array(nArms);
+    let initialized = false;
+
+    const sampleJoints = [5, 9, 12];
+    const armPts = Array.from({ length: nArms }, () => [new Vec3(), new Vec3(), new Vec3()]);
+    const targetSepYaw = new Float32Array(nArms);
+    const targetSepPit = new Float32Array(nArms);
+
+    const tmpLiftLocal = new Vec3();
+    const tmpDirLocal = new Vec3();
+    const tmpLiftWorld = new Vec3();
+    const tmpYawWorld = new Vec3();
+    const tmpSideWorld = new Vec3();
+    const tmpDelta = new Vec3();
+    const pivotPos = new Vec3();
+    const qPivotInv = new Quat();
+    const qYaw = new Quat();
+    const qLift = new Quat();
+    const qTwist = new Quat();
+    const qDelta = new Quat();
+    const qTmp = new Quat();
+    const qOut = new Quat();
+    const qParent = new Quat();
+    const qParentInv = new Quat();
+    const qLocal = new Quat();
+
+    const reset = () => {
+        initialized = false;
+        sepYaw.fill(0); sepYawV.fill(0);
+        sepPit.fill(0); sepPitV.fill(0);
+    };
+
+    const update = ({ armChains, modelPivot, time, dt = 0.016, slamSlots = null, slamAction = false, slamDur = SLAM_DURATION, rest = false, snap = false }) => {
+        if (!armChains || armChains.length === 0) return;
+        if (rest) {
+            for (let i = 0; i < armChains.length; i++) {
+                const chain = armChains[i];
+                for (let j = 0; j < chain.length; j++) chain[j].entity.setLocalRotation(chain[j].qRest);
+            }
+            reset();
+            return;
+        }
+
+        const modelRot = modelPivot.getRotation();
+        modelRot.transformVector(Vec3.UP, tmpYawWorld);
+        tmpYawWorld.normalize();
+
+        // Real-time 8-arm proximity separation in unscaled glTF space so neighbors glide around
+        // each other cleanly instead of one arm diving permanently underneath another!
+        targetSepYaw.fill(0);
+        targetSepPit.fill(0);
+        if (initialized && !snap && armChains.length === nArms) {
+            pivotPos.copy(modelPivot.getPosition());
+            qPivotInv.copy(modelRot).invert();
+            const sc = modelPivot.getLocalScale();
+            const invScale = 1.0 / Math.max(0.05, sc.x);
+            for (let i = 0; i < nArms; i++) {
+                const chain = armChains[i];
+                for (let k = 0; k < sampleJoints.length; k++) {
+                    const b = chain[Math.min(sampleJoints[k], chain.length - 1)];
+                    tmpDelta.sub2(b.entity.getPosition(), pivotPos);
+                    qPivotInv.transformVector(tmpDelta, armPts[i][k]);
+                    armPts[i][k].mulScalar(invScale);
+                }
+            }
+            const minClear = 1.75;
+            for (let a = 0; a < nArms; a++) {
+                for (let b = a + 1; b < nArms; b++) {
+                    let pushStrength = 0.0;
+                    let dyAvg = 0.0;
+                    let hits = 0;
+                    for (let k = 0; k < sampleJoints.length; k++) {
+                        const pa = armPts[a][k], pb = armPts[b][k];
+                        const d = Math.hypot(pa.x - pb.x, pa.y - pb.y, pa.z - pb.z);
+                        if (d < minClear) {
+                            pushStrength = Math.max(pushStrength, (minClear - d) / minClear);
+                            dyAvg += pa.y - pb.y;
+                            hits += 1;
+                        }
+                    }
+                    if (hits > 0 && pushStrength > 0.0) {
+                        // Shortest signed angular diff decides which direction separates arms laterally
+                        let dAng = ARM_REST_ANGLES[a] - ARM_REST_ANGLES[b];
+                        while (dAng > Math.PI) dAng -= Math.PI * 2;
+                        while (dAng < -Math.PI) dAng += Math.PI * 2;
+                        const sgn = dAng >= 0 ? 1.0 : -1.0;
+                        const yawPush = pushStrength * 2.8 * sgn;
+                        targetSepYaw[a] += yawPush;
+                        targetSepYaw[b] -= yawPush;
+                        // Keep separation lateral-first with only a mild cushion so no arm gets shoved down underneath neighbors
+                        const pitSgn = (dyAvg >= 0 ? 1.0 : -1.0);
+                        const pitPush = pushStrength * 0.45 * pitSgn;
+                        targetSepPit[a] += pitPush;
+                        targetSepPit[b] -= pitPush;
+                    }
+                }
+            }
+        }
+
+        const safeDt = dt <= 0.0 ? 0.0 : Math.min(0.05, dt);
+        for (let i = 0; i < armChains.length; i++) {
+            const chain = armChains[i];
+            if (chain.length === 0) continue;
+            const sp = ARM_SPECS[i];
+            tmpDirLocal.set(sp.dir[0], 0.0, sp.dir[2]).normalize();
+            tmpLiftLocal.set(-tmpDirLocal.z, 0.0, tmpDirLocal.x);
+            modelRot.transformVector(tmpLiftLocal, tmpLiftWorld);
+            tmpLiftWorld.normalize();
+
+            const clampedSepY = Math.tanh(targetSepYaw[i] / 3.4) * 3.4;
+            const clampedSepP = Math.tanh(targetSepPit[i] / 0.8) * 0.8;
+            if (!initialized || snap) {
+                sepYaw[i] = clampedSepY; sepYawV[i] = 0.0;
+                sepPit[i] = clampedSepP; sepPitV[i] = 0.0;
+            } else if (safeDt > 0.0) {
+                [sepYaw[i], sepYawV[i]] = stepCritSpring(sepYaw[i], sepYawV[i], clampedSepY, 5.2, safeDt);
+                [sepPit[i], sepPitV[i]] = stepCritSpring(sepPit[i], sepPitV[i], clampedSepP, 5.2, safeDt);
+            }
+
+            let activeSlot = null;
+            if (slamSlots) {
+                for (const s of slamSlots) {
+                    if (s.elapsed >= 0.0 && s.armIdx === i) { activeSlot = s; break; }
+                }
+            }
+            const isViewerSlam = slamAction && (i === 2 || i === 3);
+            const idleBlend = activeSlot
+                ? 1.0 - smootherstep(0.0, 0.62, activeSlot.elapsed) * (1.0 - smootherstep(slamDur - 0.80, slamDur, activeSlot.elapsed))
+                : (isViewerSlam ? 0.25 : 1.0);
+
+            qParent.copy(chain[0].parent.getRotation()).normalize();
+            const armBaseIdx = i * BONES_PER_ARM;
+            const sepScale = activeSlot || isViewerSlam ? 0.20 : 1.0;
+
+            for (let j = 0; j < chain.length; j++) {
+                const b = chain[j];
+                const f = chain.length > 1 ? j / (chain.length - 1) : 0.0;
+                const idle = evalIdleArmJoint(i, j, chain.length, time);
+                let slamPitch = 0.0;
+                if (activeSlot) slamPitch = evalSlamJointDeg(activeSlot.elapsed, j, chain.length);
+                else if (isViewerSlam) slamPitch = evalSlamJointDeg((time + (i === 3 ? slamDur * 0.35 : 0.0)) % slamDur, j, chain.length);
+
+                const sepMask = smootherstep(0.18, 0.72, f) * sepScale;
+                const tgtYaw = idle.yawDeg * (0.28 + 0.72 * idleBlend) + sepYaw[i] * sepMask;
+                const tgtPit = idle.pitchDeg * idleBlend + slamPitch + sepPit[i] * sepMask;
+                const tgtTwi = idle.twistDeg * (0.35 + 0.65 * idleBlend);
+
+                const sIdx = armBaseIdx + j;
+                const omega = (activeSlot || isViewerSlam) ? (16.0 - f * 5.0) : (10.2 - f * 4.6);
+                let yawAmt, pitchAmt, twistAmt;
+                if (!initialized || snap) {
+                    sprYaw[sIdx] = yawAmt = tgtYaw; sprYawV[sIdx] = 0.0;
+                    sprPit[sIdx] = pitchAmt = tgtPit; sprPitV[sIdx] = 0.0;
+                    sprTwi[sIdx] = twistAmt = tgtTwi; sprTwiV[sIdx] = 0.0;
+                } else if (safeDt > 0.0) {
+                    [sprYaw[sIdx], sprYawV[sIdx]] = stepCritSpring(sprYaw[sIdx], sprYawV[sIdx], tgtYaw, omega, safeDt);
+                    [sprPit[sIdx], sprPitV[sIdx]] = stepCritSpring(sprPit[sIdx], sprPitV[sIdx], tgtPit, omega, safeDt);
+                    [sprTwi[sIdx], sprTwiV[sIdx]] = stepCritSpring(sprTwi[sIdx], sprTwiV[sIdx], tgtTwi, omega, safeDt);
+                    yawAmt = sprYaw[sIdx];
+                    pitchAmt = sprPit[sIdx];
+                    twistAmt = sprTwi[sIdx];
+                } else {
+                    yawAmt = sprYaw[sIdx];
+                    pitchAmt = sprPit[sIdx];
+                    twistAmt = sprTwi[sIdx];
+                }
+
+                // Roll twist strictly along THIS bone's live tangent (+Y) damped toward the tip
+                qTmp.mul2(qParent, b.qRest);
+                qTmp.transformVector(Vec3.UP, tmpSideWorld);
+                tmpSideWorld.normalize();
+                const twistDamp = 1.0 - 0.65 * smootherstep(0.45, 0.95, f);
+                qYaw.setFromAxisAngle(tmpYawWorld, yawAmt);
+                qLift.setFromAxisAngle(tmpLiftWorld, pitchAmt);
+                qTwist.setFromAxisAngle(tmpSideWorld, twistAmt * twistDamp);
+                qDelta.mul2(qLift, qYaw).mul(qTwist);
+                qOut.mul2(qDelta, qTmp).normalize();
+                qParentInv.copy(qParent).invert();
+                qLocal.mul2(qParentInv, qOut).normalize();
+                b.entity.setLocalRotation(qLocal);
+                qParent.copy(qOut);
+            }
+        }
+        initialized = true;
+    };
+
+    return { update, reset };
 }
 
 /**
@@ -895,8 +1148,8 @@ export function createKraken(app, options = {}) {
                         suckerMat = mat;
                     } else {
                         mat.diffuse = new Color(0.94, 0.84, 0.76);
-                        mat.gloss = 0.36;
-                        mat.bumpiness = 0.85;
+                        mat.gloss = 0.26;
+                        mat.bumpiness = 0.55;
                         mat.useMetalness = true;
                         mat.metalness = 0.04;
                         if (mat.diffuseMap) mat.emissiveMap = mat.diffuseMap;
@@ -927,41 +1180,11 @@ export function createKraken(app, options = {}) {
     let activeDiveT = 0.0;
     let activeStorm = 0.0;
 
-    // Preallocated critically damped 2nd-order angular spring state (8 x 14 bones, zero GC)
-    // so every joint exhibits continuous position, velocity, AND acceleration with hydrodynamic lag!
-    const SPRING_COUNT = ARM_SPECS.length * BONES_PER_ARM;
-    const sprYaw = new Float32Array(SPRING_COUNT);
-    const sprYawV = new Float32Array(SPRING_COUNT);
-    const sprPit = new Float32Array(SPRING_COUNT);
-    const sprPitV = new Float32Array(SPRING_COUNT);
-    const sprTwi = new Float32Array(SPRING_COUNT);
-    const sprTwiV = new Float32Array(SPRING_COUNT);
-    let springsInitialized = false;
+    const armAnimator = createKrakenArmAnimator();
 
-    const stepCritSpring = (cur, vel, target, omega, dt) => {
-        const exp = Math.exp(-omega * dt);
-        const diff = cur - target;
-        const temp = (vel + omega * diff) * dt;
-        const nextVel = (vel - omega * temp) * exp;
-        const nextPos = target + (diff + temp) * exp;
-        return [nextPos, nextVel];
-    };
-
-    // Reusable scratch objects (zero per-frame allocations!)
-    const tmpLiftLocal = new Vec3();
+    // Reusable scratch objects for slam splash direction checks (zero per-frame allocations!)
     const tmpDirLocal = new Vec3();
-    const tmpLiftWorld = new Vec3();
-    const tmpYawWorld = new Vec3();
     const tmpSideWorld = new Vec3();
-    const qYaw = new Quat();
-    const qLift = new Quat();
-    const qTwist = new Quat();
-    const qDelta = new Quat();
-    const qTmp = new Quat();
-    const qOut = new Quat();
-    const qParent = new Quat();
-    const qParentInv = new Quat();
-    const qLocal = new Quat();
 
     const triggerSlam = (armIdx = 2, startElapsed = 0.0) => {
         slamSlots[0].armIdx = armIdx;
@@ -1070,82 +1293,20 @@ export function createKraken(app, options = {}) {
                 }
             }
 
-            // Animate all 8 rigged bone chains: continuous underwater wriggle + angry sky-high slams!
+            // Animate all 8 rigged bone chains with shared non-periodic C2 springs & anti-crossing repulsion!
             if (armChains) {
+                armAnimator.update({ armChains, modelPivot, time, dt, slamSlots, slamDur: SLAM_DURATION });
                 const modelRot = modelPivot.getRotation();
-                modelRot.transformVector(Vec3.UP, tmpYawWorld);
-                tmpYawWorld.normalize();
-
                 for (let i = 0; i < armChains.length; i++) {
                     const chain = armChains[i];
-                    const sp = ARM_SPECS[i];
-                    tmpDirLocal.set(sp.dir[0], 0.0, sp.dir[2]).normalize();
-                    tmpLiftLocal.set(-tmpDirLocal.z, 0.0, tmpDirLocal.x);
-                    modelRot.transformVector(tmpLiftLocal, tmpLiftWorld);
-                    tmpLiftWorld.normalize();
-
                     let activeSlot = null;
                     for (const s of slamSlots) {
                         if (s.elapsed >= 0.0 && s.armIdx === i) { activeSlot = s; break; }
                     }
-                    const idleBlend = activeSlot
-                        ? 1.0 - smootherstep(0.0, 0.62, activeSlot.elapsed) * (1.0 - smootherstep(SLAM_DURATION - 0.80, SLAM_DURATION, activeSlot.elapsed))
-                        : 1.0;
-
-                    if (chain.length > 0) {
-                        // Read Root world rotation ONCE per arm and propagate quaternions purely in JS
-                        // (eliminates 104 redundant world-transform dirty flushes inside the 112-bone loop!).
-                        qParent.copy(chain[0].parent.getRotation()).normalize();
-                        modelRot.transformVector(tmpDirLocal, tmpSideWorld);
-                    }
-
-                    const armBaseIdx = i * BONES_PER_ARM;
-                    for (let j = 0; j < chain.length; j++) {
-                        const b = chain[j];
-                        const idle = evalIdleArmJoint(i, j, chain.length, time);
-                        const slamPitch = activeSlot ? evalSlamJointDeg(activeSlot.elapsed, j, chain.length) : 0.0;
-                        // Keep subtle lateral life during slams while smoothly handing vertical arch/coil to evalSlamJointDeg
-                        const tgtYaw = idle.yawDeg * (0.28 + 0.72 * idleBlend);
-                        const tgtPit = idle.pitchDeg * idleBlend + slamPitch;
-                        const tgtTwi = idle.twistDeg * (0.35 + 0.65 * idleBlend);
-
-                        // Critically damped hydrodynamic spring per bone: heavy base leads, whip tips glide behind!
-                        const sIdx = armBaseIdx + j;
-                        const f = chain.length > 1 ? j / (chain.length - 1) : 0.0;
-                        const omega = activeSlot ? (16.5 - f * 5.2) : (12.8 - f * 4.8);
-                        let yawAmt, pitchAmt, twistAmt;
-                        if (!springsInitialized) {
-                            sprYaw[sIdx] = yawAmt = tgtYaw; sprYawV[sIdx] = 0.0;
-                            sprPit[sIdx] = pitchAmt = tgtPit; sprPitV[sIdx] = 0.0;
-                            sprTwi[sIdx] = twistAmt = tgtTwi; sprTwiV[sIdx] = 0.0;
-                        } else if (dt > 0.0) {
-                            [sprYaw[sIdx], sprYawV[sIdx]] = stepCritSpring(sprYaw[sIdx], sprYawV[sIdx], tgtYaw, omega, dt);
-                            [sprPit[sIdx], sprPitV[sIdx]] = stepCritSpring(sprPit[sIdx], sprPitV[sIdx], tgtPit, omega, dt);
-                            [sprTwi[sIdx], sprTwiV[sIdx]] = stepCritSpring(sprTwi[sIdx], sprTwiV[sIdx], tgtTwi, omega, dt);
-                            yawAmt = sprYaw[sIdx];
-                            pitchAmt = sprPit[sIdx];
-                            twistAmt = sprTwi[sIdx];
-                        } else {
-                            yawAmt = sprYaw[sIdx];
-                            pitchAmt = sprPit[sIdx];
-                            twistAmt = sprTwi[sIdx];
-                        }
-
-                        qYaw.setFromAxisAngle(tmpYawWorld, yawAmt);
-                        qLift.setFromAxisAngle(tmpLiftWorld, pitchAmt);
-                        qTwist.setFromAxisAngle(tmpSideWorld, twistAmt);
-                        qDelta.mul2(qLift, qYaw);
-                        qDelta.mul(qTwist);
-                        qTmp.mul2(qParent, b.qRest);
-                        qOut.mul2(qDelta, qTmp).normalize();
-                        qParentInv.copy(qParent).invert();
-                        qLocal.mul2(qParentInv, qOut).normalize();
-                        b.entity.setLocalRotation(qLocal);
-                        qParent.copy(qOut);
-                    }
+                    if (!activeSlot) continue;
 
                     // Pour razor-thin silver water curtains straight off the rising soaring arm (0.45-2.00s)
-                    if (activeSlot && activeSlot.elapsed >= 0.45 && activeSlot.elapsed <= 2.00) {
+                    if (activeSlot.elapsed >= 0.45 && activeSlot.elapsed <= 2.00) {
                         activeSlot.dripAccum += dt;
                         while (activeSlot.dripAccum >= 0.045) {
                             activeSlot.dripAccum -= 0.045;
@@ -1160,7 +1321,7 @@ export function createKraken(app, options = {}) {
                     }
 
                     // Trigger glistening radial silver crown splash right where the whipping arm crashes into the sea (~2.68s)!
-                    if (surfaceFactor > 0.45 && activeSlot && !activeSlot.splashed && activeSlot.elapsed >= 2.68) {
+                    if (surfaceFactor > 0.45 && !activeSlot.splashed && activeSlot.elapsed >= 2.68) {
                         activeSlot.splashed = true;
                         let hitX = null;
                         let hitZ = null;
@@ -1183,13 +1344,14 @@ export function createKraken(app, options = {}) {
                             }
                         }
                         if (hitX !== null) {
+                            const sp = ARM_SPECS[i];
+                            tmpDirLocal.set(sp.dir[0], 0.0, sp.dir[2]).normalize();
                             modelRot.transformVector(tmpDirLocal, tmpSideWorld);
                             const sLen = Math.hypot(tmpSideWorld.x, tmpSideWorld.z) || 1.0;
                             splash.spawn(hitX, hitZ, tmpSideWorld.x / sLen, tmpSideWorld.z / sLen);
                         }
                     }
                 }
-                springsInitialized = true;
             }
 
             const flash = clamp01(lightningFlash);

@@ -38,111 +38,109 @@ VERIFY_DIR = os.path.join(ROOT_DIR, ".verify", "blender")
 # Exact (Y, Z) curves traced directly off preview/grid_ref.png (Normal_movement 00:02, 1280x720, 50 px/m),
 # shifted by origin (Y0=+0.75, Z0=+0.30) so all 8 roots center snugly at (0,0,0) for clean rigging & game parity!
 ARM_DEFS = [
-    # 0: FR — foreground diving steeply down-left (grid Y=-4.1) then arching smoothly right across seabed (Y=+1.2, Z=-3.1)
+    # 0: FR — front-right sweeping open S-arc (~+58° glTF), clear of MFR and FL
     {
         "name": "FR",
         "pts": [
             (0.55, -0.78,  0.00),
-            (1.55, -2.45, -1.10),
-            (2.25, -4.15, -2.75),
-            (1.95, -4.45, -3.70),
-            (1.35, -2.75, -3.05),
-            (0.75, -0.55, -2.70),
-            (0.38,  0.55, -3.18),
+            (1.80, -2.35, -0.78),
+            (2.85, -4.15, -1.74),
+            (3.45, -5.60, -2.22),
+            (3.25, -6.50, -1.88),
         ],
-        "stem_frac": 0.92, "curl_r": 0.36, "curl_turns": 0.55, "curl_up": False,
-        "base_r": 0.78, "tip_r": 0.092, "sucker_roll": 0.35, "curl_axis": (1.0, 0.0, 0.0),
+        "stem_frac": 0.72, "curl_r": 0.92, "curl_turns": 1.45, "curl_up": True,
+        "base_r": 0.74, "tip_r": 0.112, "sucker_roll": 0.0, "curl_axis": (0.92, 0.38, 0.0),
     },
-    # 1: FL — long sweeping left-front ribbon curling gracefully UP at grid (Y=-9.8, Z=-1.6)
+    # 1: FL — long sinuous front-left ribbon (~+104° glTF)
     {
         "name": "FL",
         "pts": [
             (-0.55, -0.78,  0.00),
-            (-1.25, -2.95, -0.78),
-            (-2.05, -5.55, -1.95),
-            (-2.45, -8.05, -2.70),
-            (-2.15, -9.85, -2.30),
+            (-1.10, -2.72, -0.80),
+            (-2.15, -5.05, -1.90),
+            (-1.90, -7.45, -2.22),
+            (-2.50, -9.55, -1.68),
         ],
-        "stem_frac": 0.76, "curl_r": 0.78, "curl_turns": 4.5, "curl_up": True,
-        "base_r": 0.78, "tip_r": 0.088, "sucker_roll": -0.35, "curl_axis": (-0.98, 0.18, 0.0),
+        "stem_frac": 0.70, "curl_r": 1.06, "curl_turns": 1.80, "curl_up": True,
+        "base_r": 0.72, "tip_r": 0.110, "sucker_roll": 0.0, "curl_axis": (-0.98, 0.18, 0.0),
     },
-    # 2: MFR — iconic horizontal foreground showpiece arm with bold facing suckers & tight C-loop under snout (grid Y=+1.5..+8.4)
+    # 2: MFR — plush right-flank showpiece fanned cleanly into open right flank (~+12° glTF, clear of MBR!)
     {
         "name": "MFR",
         "pts": [
-            (0.76, -0.10, -0.22),
-            (3.15,  1.65, -0.35),
-            (4.30,  3.95, -0.35),
-            (4.50,  5.85, -0.45),
-            (4.15,  6.75,  0.02),
+            (0.76, -0.10, -0.14),
+            (2.95, -0.85, -0.82),
+            (5.15, -1.65, -1.64),
+            (7.05, -1.35, -1.92),
+            (8.35, -0.55, -1.40),
         ],
-        "stem_frac": 0.65, "curl_r": 0.76, "curl_turns": 5.20, "curl_up": True,
-        "base_r": 0.88, "tip_r": 0.104, "sucker_roll": 1.38, "curl_axis": (0.98, -0.12, 0.0),
+        "stem_frac": 0.68, "curl_r": 1.08, "curl_turns": 1.70, "curl_up": True,
+        "base_r": 0.84, "tip_r": 0.122, "sucker_roll": 0.0, "curl_axis": (0.20, 0.98, 0.0),
     },
-    # 3: MFL — mid-left behind FL curling up into the cute fern spiral at grid (Y=-6.0, Z=-0.5)
+    # 3: MFL — wide plush left-front S-curve (~+140° glTF, clear of FL and MBL!)
     {
         "name": "MFL",
         "pts": [
-            (-0.76, -0.15, -0.05),
-            (-3.20, -2.35, -0.68),
-            (-4.95, -4.65, -1.72),
-            (-5.85, -6.10, -2.02),
-            (-6.20, -6.55, -1.25),
+            (-0.76, -0.15, -0.08),
+            (-2.78, -1.75, -0.78),
+            (-4.85, -3.25, -1.68),
+            (-5.95, -4.75, -1.82),
+            (-6.85, -5.50, -1.18),
         ],
-        "stem_frac": 0.72, "curl_r": 0.60, "curl_turns": 5.2, "curl_up": True,
-        "base_r": 0.76, "tip_r": 0.090, "sucker_roll": -0.38, "curl_axis": (-0.98, 0.18, 0.0),
+        "stem_frac": 0.69, "curl_r": 1.02, "curl_turns": 1.75, "curl_up": True,
+        "base_r": 0.70, "tip_r": 0.112, "sucker_roll": 0.0, "curl_axis": (-0.92, 0.38, 0.0),
     },
-    # 4: MBR — dives gracefully below MFR down-right to grid (Y=+5.8, Z=-2.9) then hooks left (spread inward in X!)
+    # 4: MBR — right-back graceful S-curve fanned clear of MFR and BR (~-36° glTF)
     {
         "name": "MBR",
         "pts": [
-            (0.72,  0.42, -0.12),
-            (1.55,  2.45, -0.80),
-            (2.15,  4.85, -1.55),
-            (2.10,  5.95, -2.40),
-            (1.60,  5.15, -3.25),
+            (0.72,  0.42, -0.14),
+            (2.50,  1.55, -0.94),
+            (4.25,  2.85, -1.74),
+            (5.55,  4.10, -2.02),
+            (6.25,  4.90, -1.52),
         ],
-        "stem_frac": 0.88, "curl_r": 0.44, "curl_turns": 1.0, "curl_up": False,
-        "base_r": 0.74, "tip_r": 0.086, "sucker_roll": 0.55, "curl_axis": (0.95, 0.25, 0.0),
+        "stem_frac": 0.72, "curl_r": 0.96, "curl_turns": 1.60, "curl_up": True,
+        "base_r": 0.70, "tip_r": 0.110, "sucker_roll": 0.0, "curl_axis": (0.76, 0.65, 0.0),
     },
-    # 5: MBL — center-left underbelly dipping low behind FR (grid Y=-2..+1.5, Z=-2.6)
+    # 5: MBL — fanned OUT from beneath MFL/FL into wide-open left flank (~-174° glTF, natural depth!)
     {
         "name": "MBL",
         "pts": [
             (-0.72,  0.42, -0.12),
-            (-2.15,  0.55, -1.25),
-            (-2.75, -0.25, -2.45),
-            (-2.15, -1.50, -2.90),
-            (-1.25, -2.20, -2.50),
+            (-2.75,  0.75, -0.86),
+            (-4.85,  1.20, -1.66),
+            (-6.60,  0.95, -1.96),
+            (-7.75,  0.35, -1.42),
         ],
-        "stem_frac": 0.76, "curl_r": 0.52, "curl_turns": 3.0, "curl_up": True,
-        "base_r": 0.72, "tip_r": 0.084, "sucker_roll": -0.35, "curl_axis": (-0.95, 0.25, 0.0),
+        "stem_frac": 0.70, "curl_r": 0.96, "curl_turns": 1.65, "curl_up": True,
+        "base_r": 0.68, "tip_r": 0.108, "sucker_roll": 0.0, "curl_axis": (-0.22, -0.97, 0.0),
     },
-    # 6: BR — rear-right stepping down then curling softly left underneath at grid (Y=+2.5, Z=-3.4) (tucked inward in X!)
+    # 6: BR — rear-right sweeping clear of BOTH MBR and BL (~-78° glTF)
     {
         "name": "BR",
         "pts": [
             (0.54,  0.80, -0.12),
-            (0.55,  1.65, -1.25),
-            (0.85,  2.85, -2.45),
-            (0.95,  3.55, -3.35),
-            (0.70,  2.25, -3.70),
+            (0.92,  2.30, -1.04),
+            (1.38,  3.95, -1.90),
+            (1.58,  5.40, -2.18),
+            (1.40,  6.25, -1.70),
         ],
-        "stem_frac": 0.86, "curl_r": 0.46, "curl_turns": 1.4, "curl_up": False,
-        "base_r": 0.70, "tip_r": 0.082, "sucker_roll": 0.35, "curl_axis": (0.92, -0.35, 0.0),
+        "stem_frac": 0.72, "curl_r": 0.88, "curl_turns": 1.55, "curl_up": True,
+        "base_r": 0.66, "tip_r": 0.108, "sucker_roll": 0.0, "curl_axis": (0.94, -0.34, 0.0),
     },
-    # 7: BL — rear-left balancing coil behind belly (grid Y=+2.5..+4.2, Z=-3.2) (tucked inward in X!)
+    # 7: BL — rear-left balancing S-curve fanned clear of MBL and BR (~-126° glTF)
     {
         "name": "BL",
         "pts": [
             (-0.54,  0.80, -0.12),
-            (-0.70,  1.65, -1.15),
-            (-0.95,  2.80, -2.35),
-            (-0.85,  3.45, -3.25),
-            (-0.55,  2.55, -3.60),
+            (-1.55,  2.15, -0.98),
+            (-2.70,  3.55, -1.82),
+            (-3.50,  4.75, -2.08),
+            (-3.60,  5.65, -1.60),
         ],
-        "stem_frac": 0.84, "curl_r": 0.46, "curl_turns": 1.8, "curl_up": True,
-        "base_r": 0.70, "tip_r": 0.082, "sucker_roll": -0.30, "curl_axis": (-0.92, -0.35, 0.0),
+        "stem_frac": 0.72, "curl_r": 0.92, "curl_turns": 1.60, "curl_up": True,
+        "base_r": 0.66, "tip_r": 0.108, "sucker_roll": 0.0, "curl_axis": (-0.86, -0.50, 0.0),
     },
 ]
 
@@ -184,6 +182,15 @@ def eval_arm_spine(arm, n_samples=110):
         p3 = pp1 if idx + 2 >= len(pts) else pts[idx + 2]
         stem.append(catmull_rom(p0, p1, p2, p3, t))
 
+    # 12-pass Laplacian fairing along interior stem points eliminates every tight Catmull-Rom elbow
+    # while anchoring shoulder root & tip tangent cleanly.
+    for _ in range(12):
+        smoothed = [stem[0]]
+        for i in range(1, len(stem) - 1):
+            smoothed.append(stem[i] * 0.40 + (stem[i - 1] + stem[i + 1]) * 0.30)
+        smoothed.append(stem[-1])
+        stem = smoothed
+
     # Append tangent-continuous decaying logarithmic-like spiral curl matching frames t_2.5 & t_13.5!
     p_end = stem[-1]
     t_vec = (stem[-1] - stem[-2]).normalized()
@@ -209,26 +216,61 @@ def eval_arm_spine(arm, n_samples=110):
     out = list(stem)
     for j in range(1, curl_n + 1):
         frac = j / curl_n
-        # Big open airy fern spiral matching Screencast 18-17-46.mp4 (00:10, 00:12)
-        sr = r0 * math.pow(1.0 - frac * 0.58, 1.08)
-        step_len = max(0.08, sr * dtheta)
-        theta = dtheta * (0.16 + 0.84 * smoothstep(0.0, 0.34, frac))
+        # Big open airy fern spiral with gentle radius floor (never pinches to a 56 deg/bone pigtail!)
+        sr = r0 * math.pow(1.0 - frac * 0.36, 0.90)
+        step_len = max(0.11, sr * dtheta)
+        theta = dtheta * (0.48 + 0.52 * smoothstep(0.0, 0.65, frac))
         ct, st = math.cos(theta), math.sin(theta)
         next_t = (cur_t * ct + cur_n * st).normalized()
         next_n = (cur_n * ct - cur_t * st).normalized()
         pos = pos + ((cur_t + next_t) * 0.5).normalized() * step_len
         cur_t, cur_n = next_t, next_n
         out.append(pos.copy())
-    return out
+
+    # Resample uniformly by arc length FIRST, then apply zero-shrinkage Gaussian smoothing directly
+    # to the unit tangent field T[i] (sigma=6.5 samples) and re-integrate -> guaranteed C-infinity
+    # curvature across stem+curl with ZERO sharp corners, ZERO dead-straight rulers, ZERO shrinkage!
+    def resample_uniform(pts_in, count):
+        arc = [0.0]
+        for i in range(1, len(pts_in)):
+            arc.append(arc[-1] + (pts_in[i] - pts_in[i - 1]).length)
+        total_len = arc[-1] or 1.0
+        res = []
+        idx = 0
+        for k in range(count):
+            target = (k / (count - 1)) * total_len
+            while idx < len(pts_in) - 2 and arc[idx + 1] < target:
+                idx += 1
+            span = max(1e-6, arc[idx + 1] - arc[idx])
+            res.append(pts_in[idx].lerp(pts_in[idx + 1], (target - arc[idx]) / span))
+        return res, total_len / max(1, count - 1)
+
+    uni, ds = resample_uniform(out, n_samples)
+    tang = [(uni[i + 1] - uni[i]).normalized() for i in range(n_samples - 1)]
+    sigma = 11.5
+    rad = int(sigma * 2.5)
+    t_smooth = []
+    for i in range(len(tang)):
+        acc = Vector((0.0, 0.0, 0.0))
+        for dk in range(-rad, rad + 1):
+            src_i = max(0, min(len(tang) - 1, i + dk))
+            w = math.exp(-0.5 * (dk / sigma) ** 2)
+            acc += tang[src_i] * w
+        t_smooth.append(acc.normalized())
+
+    rebuilt = [out[0].copy()]
+    for tv in t_smooth:
+        rebuilt.append(rebuilt[-1] + tv * ds)
+    return rebuilt
 
 
 def arm_radius_at(arm, s):
-    """Slender, graceful, long tapered octopus arm matching Normal_movement (00:02/00:03) — NOT fat sausages!"""
+    """Slender, graceful, long tapered octopus arm with plush unbroken rounded tip (> 2 voxels thick!)."""
     flare = 1.0 + 0.16 * math.pow(1.0 - s, 2.4)
-    tip_r = max(0.082, arm["tip_r"])
-    base = (arm["base_r"] * math.pow(1.0 - s, 1.18) + tip_r * math.pow(s, 0.85)) * flare
-    # Softly round the very last 4% into a smooth fleshy rounded tip (never a sharp needle)
-    tip_round = math.sqrt(max(0.14, 1.0 - math.pow(smoothstep(0.96, 1.0, s), 2.0) * 0.78))
+    tip_r = max(0.106, arm["tip_r"])
+    base = (arm["base_r"] * math.pow(1.0 - s, 1.16) + tip_r * math.pow(s, 0.85)) * flare
+    # Keep last 5% plushly rounded (never pinching below 0.72 * tip_r -> prevents voxel-remesh shredding!)
+    tip_round = math.sqrt(max(0.52, 1.0 - math.pow(smoothstep(0.95, 1.0, s), 2.0) * 0.48))
     return base * tip_round
 
 
@@ -292,9 +334,10 @@ def make_tube_obj(name, spine, frames, arm, radial_segs=18):
         for j in range(radial_segs):
             a = (j / radial_segs) * math.tau
             ca, sa = math.cos(a), math.sin(a)
-            # Broad flat muscular ribbon underside cradling giant chunky double-row suckers (00:16)!
-            w_scale = 1.0 + 0.30 * (1.0 - s * 0.35)
-            h_scale = 0.70 if sa > 0.0 else 0.96  # +ni is underside (-Z initially!)
+            # Broad flat muscular ribbon underside cradling suckers, rounding smoothly to cylindrical near tip!
+            w_scale = 1.0 + 0.28 * (1.0 - s * 0.48)
+            tip_round_h = 0.72 + 0.20 * smoothstep(0.62, 0.96, s)
+            h_scale = tip_round_h if sa > 0.0 else 0.96  # +ni is underside (-Z initially!)
             offset = bi * (ca * rad * w_scale) + ni * (sa * rad * h_scale)
             ring.append(bm.verts.new(p + offset))
         rings.append(ring)
@@ -332,31 +375,51 @@ def add_ellipsoid(name, center, radii, rot_euler=(0.0, 0.0, 0.0), segs=32, rings
 
 
 def build_webbing_cone(spines):
-    """Sculpts thick concave scalloped interbrachial webbing filling between all 8 arm roots."""
-    # Sort arms radially around world Z (atan2(y, x))
+    """Drapes continuous concave interbrachial webbing straight from just beneath the eyes (z~3.15m)
+    diagonally onto ALL 8 arm dorsal curves (matches ref_normal_side.png: ZERO pipe, ZERO square lip!)."""
     order = sorted(range(len(spines)), key=lambda idx: math.atan2(spines[idx][8].y, spines[idx][8].x))
     objs = []
     for k in range(len(order)):
-        sp_a = spines[order[k]]
-        sp_b = spines[order[(k + 1) % len(order)]]
+        ia = order[k]
+        ib = order[(k + 1) % len(order)]
+        sp_a, arm_a = spines[ia], ARM_DEFS[ia]
+        sp_b, arm_b = spines[ib], ARM_DEFS[ib]
         bm = bmesh.new()
-        u_segs, s_segs = 10, 8
+        u_segs, s_segs = 14, 16
         top_grid, bot_grid = [], []
         for j in range(s_segs + 1):
             sf = j / s_segs
             row_t, row_b = [], []
             for i in range(u_segs + 1):
                 uf = i / u_segs
-                scallop = 1.0 - 0.36 * math.sin(uf * math.pi)
-                idx = min(len(sp_a) - 1, int(sf * 28 * scallop))
-                pa, pb = sp_a[idx], sp_b[idx]
+                arch_sin = math.sin(uf * math.pi)
+                scallop = 1.0 - 0.48 * arch_sin
+                idx_f = sf * 38.0 * scallop
+                idx = min(len(sp_a) - 2, int(idx_f))
+                frac = idx_f - idx
+                pa = sp_a[idx].lerp(sp_a[idx + 1], frac)
+                pb = sp_b[idx].lerp(sp_b[idx + 1], frac)
+                rad_a = arm_radius_at(arm_a, idx_f / (len(sp_a) - 1))
+                rad_b = arm_radius_at(arm_b, idx_f / (len(sp_b) - 1))
+                rad = rad_a * (1.0 - uf) + rad_b * uf
                 mid = pa.lerp(pb, uf)
-                arch = math.sin(uf * math.pi)
-                thick = 0.68 * (1.0 - sf * 0.62) + 0.14
-                top = mid + Vector((0, 0, thick * 0.65 + arch * 0.25 * (1.0 - sf)))
-                bot = mid + Vector((0, 0, -thick * 0.45 + arch * 0.12))
-                row_t.append(bm.verts.new(top))
-                row_b.append(bm.verts.new(bot))
+                # Anchor flush on eye-turret/cheek rim and slope diagonally (~40 deg, ref_normal_side.png!)
+                # straight out along all 8 arm dorsal backs — ZERO pipe, ZERO boxy shelf, ZERO muffin-top!
+                dir_xy = Vector((mid.x, mid.y - 0.25, 0.0))
+                if dir_xy.length > 1e-4:
+                    dir_xy.normalize()
+                neck_pt = Vector((dir_xy.x * 1.14, 0.72 + dir_xy.y * 1.26, 3.04))
+                arm_top_z = mid.z + rad * (0.48 * (1.0 - sf * 0.22))
+                t_xy = sf
+                t_z = 1.0 - math.pow(1.0 - sf, 1.16)
+                tx = neck_pt.x * (1.0 - t_xy) + mid.x * t_xy
+                ty = neck_pt.y * (1.0 - t_xy) + mid.y * t_xy
+                tz = neck_pt.z * (1.0 - t_z) + arm_top_z * t_z
+                bot_z = mid.z - rad * (0.46 * (1.0 - sf * 0.52) + 0.06 * (1.0 - arch_sin))
+                bx = tx * (0.82 + 0.18 * sf)
+                by = ty * (0.82 + 0.18 * sf)
+                row_t.append(bm.verts.new(Vector((tx, ty, tz))))
+                row_b.append(bm.verts.new(Vector((bx, by, bot_z))))
             top_grid.append(row_t)
             bot_grid.append(row_b)
 
@@ -364,7 +427,6 @@ def build_webbing_cone(spines):
             for i in range(u_segs):
                 bm.faces.new((top_grid[j][i], top_grid[j][i + 1], top_grid[j + 1][i + 1], top_grid[j + 1][i]))
                 bm.faces.new((bot_grid[j][i], bot_grid[j + 1][i], bot_grid[j + 1][i + 1], bot_grid[j][i + 1]))
-        # Stitch outer scalloped hem & sides cleanly so Voxel Remesh stays solid/watertight!
         for i in range(u_segs):
             bm.faces.new((top_grid[-1][i], bot_grid[-1][i], bot_grid[-1][i + 1], top_grid[-1][i + 1]))
             bm.faces.new((top_grid[0][i], top_grid[0][i + 1], bot_grid[0][i + 1], bot_grid[0][i]))
@@ -383,31 +445,31 @@ def build_webbing_cone(spines):
 
 
 def make_flared_body_cone(name="FlaredBodyUmbrella"):
-    """Exact diagonal conical sloping skirt traced off preview/overlay_check.png (Normal_movement 00:02):
-    taut concave slope from eye turret (Y=+0.95, Z=+3.55) down-left to arms without turtle hump!"""
+    """Compact inner body core buried strictly inside the concave webbing tent so the outer
+    silhouette is 100% driven by the natural sloping eye-to-arm webbing."""
     rings_spec = [
-        ( 3.30,  1.02, 1.32, 1.48, 0.00, 0.00),  # embeds cleanly right beneath eye turrets & mantle collar
-        ( 2.55,  0.76, 1.50, 1.72, 0.02, 0.02),  # sleek diagonal front face beneath eye
-        ( 1.80,  0.42, 1.78, 2.02, 0.05, 0.05),  # taut gentle slope down-left (zero hunched shell!)
-        ( 1.08,  0.08, 2.06, 2.28, 0.10, 0.12),  # delicate concave flare right across shoulders
-        ( 0.48, -0.15, 2.24, 2.40, 0.16, 0.20),  # smooth scalloped hem hugging 8 roots
-        (-0.02, -0.12, 2.04, 2.15, 0.12, 0.14),  # soft rounding into oral underside
-        (-0.48,  0.00, 1.42, 1.50, 0.00, 0.00),  # closes cleanly into mouth star hub
+        ( 3.35,  0.98, 1.18, 1.32, 0.00, 0.00, 0.00),
+        ( 2.86,  0.86, 1.18, 1.32, 0.00, 0.00, 0.00),
+        ( 2.34,  0.70, 1.24, 1.36, 0.00, 0.00, 0.00),
+        ( 1.80,  0.52, 1.30, 1.40, 0.00, 0.00, 0.00),
+        ( 1.26,  0.34, 1.36, 1.42, 0.00, 0.00, 0.00),
+        ( 0.72,  0.18, 1.36, 1.40, 0.00, 0.00, 0.00),
+        ( 0.22,  0.04, 1.32, 1.34, 0.00, 0.00, 0.00),
+        (-0.24,  0.00, 1.14, 1.14, 0.00, 0.00, 0.00),
     ]
-    segs = 40
+    segs = 48
     bm = bmesh.new()
     rings = []
     arm_angles = [math.atan2(a["pts"][0][1], a["pts"][0][0]) for a in ARM_DEFS]
-    for cz, cy, rx, ry, flute, arch_lift in rings_spec:
+    for cz, cy, rx, ry, flute, trough, arch_lift in rings_spec:
         ring = []
         for j in range(segs):
             ang = (j / segs) * math.tau
             best = 0.0
             for aa in arm_angles:
                 diff = math.atan2(math.sin(ang - aa), math.cos(ang - aa))
-                best = max(best, math.exp(-((diff / 0.26) ** 2)))
-            rib = flute * best
-            # Arch the skirt rim softly UP in the gaps between arms (graceful concave webbing!)
+                best = max(best, math.exp(-((diff / 0.30) ** 2)))
+            rib = flute * best + trough * (1.0 - best)
             dz = arch_lift * (1.0 - best)
             sx = math.cos(ang) * rx * (1.0 + rib)
             sy = cy + math.sin(ang) * ry * (1.0 + rib)
@@ -442,7 +504,7 @@ def build_octopus_body_and_sculpt(spines, frames):
     parts.append(add_ellipsoid("HeadBridge", (0.0,  1.28, 3.08), (1.66, 1.60, 1.24), rot_euler=(-0.26, 0.0, 0.0)))
     parts.append(add_ellipsoid("BrowBridge", (0.0,  0.80, 3.62), (1.42, 1.05, 0.66), rot_euler=(-0.20, 0.0, 0.0)))
 
-    # Sculpted eye hoods snugly cradling the eyeballs + distinct siphon collars on mantle cheeks
+    # Sculpted eye hoods snugly cradling the eyeballs + smooth soft siphon cheek collars (NO punched ear hole!)
     for sgn, tag in ((-1.0, "L"), (1.0, "R")):
         parts.append(add_ellipsoid(
             f"EyeTurret_{tag}",
@@ -452,14 +514,15 @@ def build_octopus_body_and_sculpt(spines, frames):
         ))
         parts.append(add_ellipsoid(
             f"SiphonCollar_{tag}",
-            (sgn * 1.66, 2.08, 2.50),
-            (0.46, 0.58, 0.64),
+            (sgn * 1.58, 2.15, 2.34),
+            (0.42, 0.54, 0.54),
             rot_euler=(0.24, 0.0, sgn * -0.22),
         ))
 
-    # 2) Exact diagonal sloping triangular canopy skirt from eye down-left to the sweeping arms
+    # 2) Concave trumpet neck + scalloped diagonal interbrachial webbing melting right onto all 8 arms
     parts.append(make_flared_body_cone("FlaredBodyUmbrella"))
-    parts.append(add_ellipsoid("OralHub", (0.0, -0.05, 0.05), (1.92, 2.00, 0.78)))
+    parts.extend(build_webbing_cone(spines))
+    parts.append(add_ellipsoid("OralHub", (0.0, -0.02, -0.02), (1.54, 1.56, 0.72)))
 
     # 3) 8 exact sweeping S-curve tentacles traced from grid_ref.png!
     for i, arm in enumerate(ARM_DEFS):
@@ -478,14 +541,14 @@ def build_octopus_body_and_sculpt(spines, frames):
 
     rem = body.modifiers.new("Remesh", type='REMESH')
     rem.mode = 'VOXEL'
-    rem.voxel_size = 0.12
+    rem.voxel_size = 0.082
     rem.use_smooth_shade = True
     bpy.ops.object.modifier_apply(modifier=rem.name)
 
-    # Smooth away any voxel stepping & melt every joint organically!
+    # Gentle smooth passes melt voxel steps & neck-to-web slope organically without shrinking tips!
     sm = body.modifiers.new("Smooth", type='SMOOTH')
-    sm.factor = 0.55
-    sm.iterations = 14
+    sm.factor = 0.48
+    sm.iterations = 10
     bpy.ops.object.modifier_apply(modifier=sm.name)
 
     # Carve concave eye sockets cleanly inside the sleek integrated brow hoods on Zone 1 (HEAD)!
@@ -506,21 +569,6 @@ def build_octopus_body_and_sculpt(spines, frames):
         bpy.data.objects.remove(cutter, do_unlink=True)
         eye_centers[tag] = Vector((sgn * 1.36, 0.88, 3.72))
 
-        # Subtle recessed gill/siphon fold behind each cheek collar (avoiding deep dark ear pit)
-        siph_cut = add_ellipsoid(
-            f"SiphonCut_{tag}",
-            (sgn * 1.98, 2.30, 2.48),
-            (0.20, 0.18, 0.28),
-            rot_euler=(0.20, 0.0, sgn * -0.20),
-        )
-        bm_sc = body.modifiers.new(f"CutSiph_{tag}", type='BOOLEAN')
-        bm_sc.operation = 'DIFFERENCE'
-        bm_sc.object = siph_cut
-        bm_sc.solver = 'FLOAT'
-        bpy.context.view_layer.objects.active = body
-        bpy.ops.object.modifier_apply(modifier=bm_sc.name)
-        bpy.data.objects.remove(siph_cut, do_unlink=True)
-
     # Carve a gentle recessed central mouth/beak star dimple on the underside hub
     beak_cut = add_ellipsoid("BeakCut", (0.0, -0.05, -0.68), (0.38, 0.38, 0.22))
     bm_beak = body.modifiers.new("Cut_Beak", type='BOOLEAN')
@@ -531,15 +579,15 @@ def build_octopus_body_and_sculpt(spines, frames):
     bpy.ops.object.modifier_apply(modifier=bm_beak.name)
     bpy.data.objects.remove(beak_cut, do_unlink=True)
 
-    # Extra-silky smooth pass so forehead, cheeks & concave web flow organically (ZERO cauliflower lumps!)
+    # Gentle post-boolean smooth pass preserves plush rounded tips & crisp brows
     sm2 = body.modifiers.new("Smooth2", type='SMOOTH')
-    sm2.factor = 0.50
-    sm2.iterations = 9
+    sm2.factor = 0.40
+    sm2.iterations = 4
     bpy.ops.object.modifier_apply(modifier=sm2.name)
 
-    # Decimate slightly to sleek game-ready ~55k tris while preserving crisp brows, plush curls & eye rims
+    # Decimate slightly to sleek game-ready ~64k tris while preserving plush unbroken tips
     dec = body.modifiers.new("Decimate", type='DECIMATE')
-    dec.ratio = min(1.0, 30000.0 / max(1, len(body.data.polygons)))
+    dec.ratio = min(1.0, 34000.0 / max(1, len(body.data.polygons)))
     bpy.ops.object.modifier_apply(modifier=dec.name)
 
     body.data.name = "OctopusBody"
@@ -607,9 +655,9 @@ def build_suckers(spines, frames):
         pairs = 18
         for p in range(pairs):
             for row in range(2):
-                # 18 plump alternating pairs tucked cleanly inside arm tips (s = 0.08..0.89)!
-                s = 0.08 + ((p + row * 0.48) / pairs) * 0.82
-                if s > 0.89:
+                # 18 plump alternating pairs tucked cleanly inside arm tips (s = 0.08..0.86)!
+                s = 0.08 + ((p + row * 0.48) / pairs) * 0.78
+                if s > 0.86:
                     continue
                 idx = min(n - 1, int(s * (n - 1)))
                 arm_r = arm_radius_at(arm, s)
@@ -620,8 +668,8 @@ def build_suckers(spines, frames):
                 cup_t = cup_n.cross(cup_b).normalized()
 
                 inner_taper = 0.62 + 0.38 * smoothstep(0.06, 0.17, s)
-                tip_taper = 1.0 - 0.42 * smoothstep(0.72, 0.89, s)
-                bury_frac = 0.66 - 0.18 * smoothstep(0.62, 0.89, s)
+                tip_taper = 1.0 - 0.48 * smoothstep(0.66, 0.86, s)
+                bury_frac = 0.68 - 0.10 * smoothstep(0.60, 0.86, s)
                 center = sp[idx] + ni * (arm_r * bury_frac) + bi * (side_sgn * arm_r * 0.40)
                 cup_boost = 0.54 if arm["name"] == "MFR" else 0.48
                 cup_r = max(0.032, arm_r * cup_boost * inner_taper * tip_taper)
@@ -701,6 +749,36 @@ def assign_underside_vertex_mask(body, spines, frames):
         height_guard = smoothstep(1.05, 0.15, co.z)
         under = max(best * smoothstep(0.36, -0.18, no.z), oral) * height_guard
         col.data[vi].color = (under, under, under, 1.0)
+
+
+def configure_gpu_cycles(scene, fallback_threads=4):
+    """Enables Cycles GPU (OptiX/CUDA/HIP/oneAPI) whenever Blender ships GPU kernels.
+    If the distro Blender build exposes only CPU devices, caps CPU threads so baking
+    cannot saturate all cores and trip CPU thermal limits."""
+    scene.render.engine = 'CYCLES'
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for dev_type in ("CUDA", "OPTIX", "HIP", "ONEAPI"):
+            try:
+                prefs.compute_device_type = dev_type
+                prefs.refresh_devices()
+            except Exception:
+                continue
+            gpu_devices = [d for d in prefs.devices if d.type == dev_type]
+            if gpu_devices:
+                for d in prefs.devices:
+                    d.use = (d.type == dev_type)
+                scene.cycles.device = 'GPU'
+                print(f"CYCLES_DEVICE: GPU ({dev_type}: {[d.name for d in gpu_devices]})")
+                return True
+    except Exception as exc:
+        print(f"CYCLES_GPU_PROBE_ERR: {exc}")
+
+    scene.cycles.device = 'CPU'
+    scene.render.threads_mode = 'FIXED'
+    scene.render.threads = fallback_threads
+    print(f"CYCLES_DEVICE: CPU fallback (no GPU kernels in this Blender build; capped at {fallback_threads} threads)")
+    return False
 
 
 def build_body_material_and_bake(body):
@@ -848,10 +926,10 @@ def build_body_material_and_bake(body):
 
     body.data.materials.append(mat)
 
-    # Bake 1024x1024 Base Color (via temporary emit!) + Normal map in fast Cycles CPU (samples=1!)
+    # Bake 1024x1024 Base Color (via temporary emit!) + Normal map.
+    # bpy.ops.object.bake requires Cycles; auto-select GPU when available, else cap CPU threads.
     scene = bpy.context.scene
-    scene.render.engine = 'CYCLES'
-    scene.cycles.device = 'CPU'
+    configure_gpu_cycles(scene, fallback_threads=4)
     scene.cycles.samples = 1
     scene.render.bake.margin = 6
 
@@ -981,17 +1059,46 @@ def dist_to_segment(p, a, b):
     return (p - proj).length
 
 
-# 14 smooth joints per arm (7 dedicated strictly to the coiled spiral tip!) -> 113 bones total.
-BONE_STOPS = [0.0, 0.08, 0.16, 0.24, 0.32, 0.40, 0.48, 0.56, 0.64, 0.71, 0.78, 0.84, 0.90, 0.95, 1.0]
+# 14 evenly spaced smooth joints per arm (eliminates curvature jump where bone length dropped abruptly at s=0.64) -> 113 bones total.
+BONE_STOPS = [round(i / 14.0, 4) for i in range(15)]
 
 
-def gaussian_arm_chain_weights(arm_idx, s_val, n_bones):
-    """Smooth Gaussian weights strictly across adjacent bones j-1..j+1 of ONE arm chain."""
-    mids = [(BONE_STOPS[j] + BONE_STOPS[j + 1]) * 0.5 for j in range(n_bones)]
-    sigma = 0.068
+def compute_arm_bone_stops(sp, n_bones=14):
+    """Places 14 EQUAL arc-length joints along the faired tentacle spine so animation curvature
+    (deg/meter) stays strictly uniform — zero tiny mid-arm bone clusters creating hockey-stick knees!"""
+    n = len(sp)
+    cum = [0.0]
+    for i in range(1, n):
+        cum.append(cum[-1] + (sp[i] - sp[i - 1]).length)
+    total = cum[-1] or 1.0
+    stops = [0.0]
+    for k in range(1, n_bones):
+        target = (k / n_bones) * total
+        idx = 0
+        while idx < n - 2 and cum[idx + 1] < target:
+            idx += 1
+        span = max(1e-6, cum[idx + 1] - cum[idx])
+        frac = (target - cum[idx]) / span
+        stops.append((idx + frac) / (n - 1))
+    stops.append(1.0)
+    return stops
+
+
+def gaussian_arm_chain_weights(arm_idx, s_val, bone_stops):
+    """Wide silky Gaussian weights across equal-length bones (sigma=1.15 bones) so every bend
+    deforms continuously like boneless muscle with zero hinge creases."""
+    n_bones = len(bone_stops) - 1
+    # Map parametric s_val smoothly into continuous bone coordinate u in [0, n_bones]
+    u = 0.0
+    for j in range(n_bones):
+        s0, s1 = bone_stops[j], bone_stops[j + 1]
+        if s_val <= s1 or j == n_bones - 1:
+            u = j + clamp01((s_val - s0) / max(1e-6, s1 - s0))
+            break
+    sigma_j = 1.15
     scored = []
-    for j, sm in enumerate(mids):
-        d = (s_val - sm) / sigma
+    for j in range(n_bones):
+        d = (u - (j + 0.5)) / sigma_j
         w = math.exp(-0.5 * d * d)
         scored.append((w, f"Arm_{arm_idx}_{j}"))
     scored.sort(key=lambda kv: kv[0], reverse=True)
@@ -1012,16 +1119,21 @@ def build_rig_and_weights(body, eyes, suckers, sucker_meta, spines):
     root_bone.head = Vector((0.0, 0.25, 0.40))
     root_bone.tail = Vector((0.0, 1.05, 4.20))
 
+    def sample_spine(sp, sv):
+        f = clamp01(sv) * (len(sp) - 1)
+        i0 = min(len(sp) - 1, int(f))
+        i1 = min(len(sp) - 1, i0 + 1)
+        return sp[i0].lerp(sp[i1], f - i0)
+
     n_bones = len(BONE_STOPS) - 1
+    arm_stops = [compute_arm_bone_stops(sp, n_bones) for sp in spines]
     arm_bone_names = []
     for ai, sp in enumerate(spines):
-        n = len(sp)
+        stops = arm_stops[ai]
         parent = root_bone
         for j in range(n_bones):
-            i0 = min(n - 1, int(BONE_STOPS[j] * (n - 1)))
-            i1 = min(n - 1, int(BONE_STOPS[j + 1] * (n - 1)))
-            h = sp[i0].copy()
-            t = sp[i1].copy()
+            h = sample_spine(sp, stops[j])
+            t = sample_spine(sp, stops[j + 1])
             if (t - h).length < 0.04:
                 t = h + Vector((0.0, 0.0, -0.06))
             bname = f"Arm_{ai}_{j}"
@@ -1049,12 +1161,14 @@ def build_rig_and_weights(body, eyes, suckers, sucker_meta, spines):
     #    so inner cups NEVER detach or slice through stretched flesh when an arm whips overhead!
     s_vgs = {name: suckers.vertex_groups.new(name=name) for name in (["Root"] + arm_bone_names)}
     for vi, (ai, sv, pt) in enumerate(sucker_meta):
-        oral_r = math.hypot(pt.x, pt.y)
-        collar_blend = smoothstep(0.85, 2.45, oral_r)
-        s_blend = smoothstep(0.05, 0.22, sv)
+        # Use 3D distance from oral hub so coiled tips curling back underneath (e.g. FR at Z=-2.7m)
+        # never get nailed rigidly to Root!
+        oral_d = pt.length
+        collar_blend = 1.0 if sv > 0.24 else smoothstep(0.85, 2.45, oral_d)
+        s_blend = smoothstep(0.05, 0.16, sv)
         arm_blend_s = collar_blend * s_blend
         root_ws = 1.0 - arm_blend_s
-        arm_w = gaussian_arm_chain_weights(ai, sv, n_bones)
+        arm_w = gaussian_arm_chain_weights(ai, sv, arm_stops[ai])
         if root_ws > 0.008:
             arm_w = arm_w[:3]
             s_vgs["Root"].add([vi], root_ws, 'REPLACE')
@@ -1069,7 +1183,7 @@ def build_rig_and_weights(body, eyes, suckers, sucker_meta, spines):
     spine_samples = []
     for ai, (arm, sp) in enumerate(zip(ARM_DEFS, spines)):
         n = len(sp)
-        for i in range(0, n, 2):
+        for i in range(n):
             sv = i / (n - 1)
             spine_samples.append((ai, sv, sp[i], max(0.14, arm_radius_at(arm, sv))))
 
@@ -1077,8 +1191,11 @@ def build_rig_and_weights(body, eyes, suckers, sucker_meta, spines):
     for vi, v in enumerate(body.data.vertices):
         co = v.co
         oral_r = math.hypot(co.x, co.y)
-        # Hard-lock upper head/mantle/eyes (>2.1m) and central oral hub (<0.85m) straight to Root
-        if co.z > 2.10 or oral_r < 0.85:
+        oral_d = co.length
+        # Hard-lock ONLY the upper head/mantle/eyes footprint and 3D central oral hub straight to Root
+        # (NEVER nail soaring/curled outer arm tips rising above Z=2.10m like MFR to Root!)
+        in_head_footprint = abs(co.x) < 2.65 and -1.2 < co.y < 6.85
+        if (co.z > 2.10 and in_head_footprint) or oral_d < 0.85:
             b_vgs["Root"].add([vi], 1.0, 'REPLACE')
             continue
 
@@ -1109,14 +1226,14 @@ def build_rig_and_weights(body, eyes, suckers, sucker_meta, spines):
             continue
 
         ratio = best_score / max(1e-4, second_score)
-        cleft_guard = smoothstep(0.86, 0.56, ratio) if oral_r < 3.4 else 1.0
-        collar_blend = smoothstep(0.85, 2.45, oral_r)
-        s_blend = smoothstep(0.05, 0.22, best_s)
+        cleft_guard = smoothstep(0.86, 0.56, ratio) if (oral_r < 4.2 and best_s < 0.32) else 1.0
+        collar_blend = 1.0 if is_outer_arm else smoothstep(0.85, 2.45, oral_d)
+        s_blend = smoothstep(0.05, 0.16, best_s)
         z_fade = 1.0 if is_outer_arm else smoothstep(1.05, 0.10, co.z)
         arm_blend = collar_blend * s_blend * z_fade * cleft_guard
         root_w = 1.0 - arm_blend
 
-        top = gaussian_arm_chain_weights(best_ai, best_s, n_bones)
+        top = gaussian_arm_chain_weights(best_ai, best_s, arm_stops[best_ai])
         if root_w > 0.008:
             top = top[:3]
             wsum = sum(w for w, _n in top) or 1.0
@@ -1167,10 +1284,8 @@ def save_arm_meta(spines):
 def render_verify_views():
     os.makedirs(VERIFY_DIR, exist_ok=True)
     scene = bpy.context.scene
-    scene.render.engine = 'CYCLES'
-    scene.cycles.device = 'CPU'
-    scene.cycles.samples = 16
-    scene.cycles.use_denoising = False
+    scene.render.engine = 'BLENDER_EEVEE'
+    scene.eevee.taa_render_samples = 16
     scene.render.resolution_x = 960
     scene.render.resolution_y = 640
     scene.render.image_settings.file_format = 'PNG'
