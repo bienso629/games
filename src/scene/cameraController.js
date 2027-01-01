@@ -134,10 +134,26 @@ export class CameraController {
         return this.mode;
     }
 
-    update(dt) {
+    update(dt, extInput = null) {
+        const lookX = extInput?.lookX ?? 0;
+        const lookY = extInput?.lookY ?? 0;
+        const zoom = extInput?.zoom ?? 0;
+        if (this.mode === 'preset' && (Math.abs(lookX) > 0.1 || Math.abs(lookY) > 0.1 || Math.abs(extInput?.moveForward ?? 0) > 0.1 || Math.abs(extInput?.moveRight ?? 0) > 0.1)) {
+            this.mode = 'explore';
+        }
         if (this.mode === 'follow' && this.followTarget) {
-            const focus = this.followTarget.getFocusPosition(new Vec3());
             const st = this.followTarget.state;
+            if (lookX !== 0 || lookY !== 0) {
+                const diving = Boolean(st?.isDiving);
+                const minPitch = diving ? -58 : -18;
+                const maxPitch = diving ? 68 : 62;
+                this.followYaw -= lookX * 145.0 * dt;
+                this.followPitch = Math.max(minPitch, Math.min(maxPitch, this.followPitch + lookY * 105.0 * dt));
+            }
+            if (zoom !== 0) {
+                this.followDistance = Math.max(3.0, Math.min(20.0, this.followDistance + zoom * 10.0 * dt));
+            }
+            const focus = this.followTarget.getFocusPosition(new Vec3());
             // Drive camera cleanly above/below the wave near-clip band instead of lingering horizontally at y=waveHeight.
             const deepDive = Boolean(st?.isDiving && (st.diveDepth || 0.0) >= 0.42);
             const targetDiveBlend = deepDive ? 1.0 : 0.0;
@@ -224,18 +240,24 @@ export class CameraController {
         }
 
         // Interactive free-fly mode
+        if (lookX !== 0 || lookY !== 0) {
+            this.yaw -= lookX * 130.0 * dt;
+            this.pitch = Math.max(-85, Math.min(85, this.pitch - lookY * 95.0 * dt));
+        }
         this.camera.setEulerAngles(this.pitch, this.yaw, 0);
-        const speed = (this._keys.has('ShiftLeft') || this._keys.has('ShiftRight')) ? 36.0 : 14.0;
+        const speed = (this._keys.has('ShiftLeft') || this._keys.has('ShiftRight') || Boolean(extInput?.sprint)) ? 36.0 : 14.0;
         const move = new Vec3();
-        if (this._keys.has('KeyW')) move.add(this.camera.forward);
-        if (this._keys.has('KeyS')) move.sub(this.camera.forward);
-        if (this._keys.has('KeyD')) move.add(this.camera.right);
-        if (this._keys.has('KeyA')) move.sub(this.camera.right);
-        if (this._keys.has('KeyE')) move.y += 1.0;
-        if (this._keys.has('KeyQ')) move.y -= 1.0;
+        const moveFwd = (this._keys.has('KeyW') ? 1 : 0) - (this._keys.has('KeyS') ? 1 : 0) + (extInput?.moveForward ?? 0);
+        const moveRight = (this._keys.has('KeyD') ? 1 : 0) - (this._keys.has('KeyA') ? 1 : 0) + (extInput?.moveRight ?? 0);
+        const moveUp = (this._keys.has('KeyE') ? 1 : 0) - (this._keys.has('KeyQ') ? 1 : 0) + (extInput?.moveUp ?? 0);
+        if (moveFwd !== 0) move.addScaled(this.camera.forward, Math.max(-1, Math.min(1, moveFwd)));
+        if (moveRight !== 0) move.addScaled(this.camera.right, Math.max(-1, Math.min(1, moveRight)));
+        if (moveUp !== 0) move.y += Math.max(-1, Math.min(1, moveUp));
 
-        if (move.lengthSq() > 0) {
-            move.normalize().mulScalar(speed * dt);
+        const moveLen = move.length();
+        if (moveLen > 0) {
+            const scale = moveLen > 1 ? 1 / moveLen : 1;
+            move.mulScalar(scale * speed * dt);
             this.pos.add(move);
             const floorY = sampleCoastHeight(this.pos.x, this.pos.z) + 0.8;
             if (this.pos.y < floorY && floorY > -15) {

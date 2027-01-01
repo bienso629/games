@@ -771,29 +771,6 @@ def build_jet_pump_assembly(mat_charcoal, mat_trim, mat_nozzle, parent):
         loft_closed_sections(bm, [s if sx > 0 else s[::-1] for s in br_secs], sharp_cols=[0, 1, 2, 3], cap_front=True, cap_back=True)
         objs.append(finalize_mesh(bm, f'JetBracket_{side}', mat_charcoal, parent=parent, bevel_width=0.007, split_angle_deg=42.0))
 
-    # Flush lower horizontal ride-plate lip under pump pocket
-    bm = bmesh.new()
-    rp_secs = [
-        [(-0.20, 1.48, -0.080), ( 0.20, 1.48, -0.080), ( 0.20, 1.48, -0.056), (-0.20, 1.48, -0.056)],
-        [(-0.18, 1.69, -0.074), ( 0.18, 1.69, -0.074), ( 0.18, 1.69, -0.054), (-0.18, 1.69, -0.054)],
-    ]
-    loft_closed_sections(bm, rp_secs, sharp_cols=[0, 1, 2, 3], cap_front=True, cap_back=True)
-    objs.append(finalize_mesh(bm, 'JetRidePlate', mat_trim, parent=parent, bevel_width=0.005, split_angle_deg=42.0))
-
-    # Tight double-curved overhead guard arch hugging cleanly over the finned pump barrel
-    bm = bmesh.new()
-    arch_pts = resample_points([
-        (-0.198, 1.562, -0.028),
-        (-0.190, 1.622, 0.146),
-        (-0.105, 1.656, 0.188),
-        ( 0.000, 1.664, 0.196),
-        ( 0.105, 1.656, 0.188),
-        ( 0.190, 1.622, 0.146),
-        ( 0.198, 1.562, -0.028),
-    ], samples_per_seg=5)
-    loft_tube(bm, arch_pts, [(-0.025, -0.021), (0.025, -0.021), (0.022, 0.021), (-0.022, 0.021)])
-    objs.append(finalize_mesh(bm, 'JetGuardArch', mat_charcoal, parent=parent, bevel_width=0.006, split_angle_deg=46.0))
-
     # Flush recessed starboard exhaust bezel (low-profile molded into transom, zero protruding pipe!)
     bm = bmesh.new()
     ex_profile = [(1.556, 0.054), (1.582, 0.050), (1.582, 0.036), (1.556, 0.036)]

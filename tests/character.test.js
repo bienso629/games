@@ -46,28 +46,38 @@ test('stepCharacterPhysics performs jump arc and lands cleanly back on ground', 
     assert.ok(Math.abs(state.y - 2.5) < 1e-4);
 });
 
-test('stepCharacterPhysics auto-runs after holding move for 2s and rests tired for 5s after 60s running', () => {
+test('stepCharacterPhysics sprints only while holding Shift, walks or stops on release, and rests tired for 5s after 60s running', () => {
     const state = makeState(0, 0);
     const flatSand = () => 3.0;
 
-    // 1.5s holding move stays walking
-    for (let i = 0; i < 30; i++) {
+    // Holding movement for 3.0s without Shift stays walking (never auto-runs)
+    for (let i = 0; i < 60; i++) {
         stepCharacterPhysics(state, { forward: 1, right: 0, sprint: false, jump: false, cameraYawDeg: 0 }, 0.05, flatSand);
     }
     assert.equal(state.isRunning, false);
-    assert.ok(state.speed < 6.0);
+    assert.ok(state.speed < 6.0, `expected walking speed without Shift, got ${state.speed}`);
 
-    // Crossing 2.0s triggers running immediately and accelerates toward 11.5 m/s
+    // Holding Shift sprints immediately and accelerates toward 11.5 m/s
     for (let i = 0; i < 20; i++) {
-        stepCharacterPhysics(state, { forward: 1, right: 0, sprint: false, jump: false, cameraYawDeg: 0 }, 0.05, flatSand);
+        stepCharacterPhysics(state, { forward: 1, right: 0, sprint: true, jump: false, cameraYawDeg: 0 }, 0.05, flatSand);
     }
     assert.equal(state.isRunning, true);
     assert.ok(state.speed > 9.5, `expected sprint speed > 9.5, got ${state.speed}`);
 
-    // Releasing movement resets hold timer and stops running
-    stepCharacterPhysics(state, { forward: 0, right: 0, sprint: false, jump: false, cameraYawDeg: 0 }, 0.05, flatSand);
+    // Releasing Shift while still moving returns smoothly to walking
+    for (let i = 0; i < 20; i++) {
+        stepCharacterPhysics(state, { forward: 1, right: 0, sprint: false, jump: false, cameraYawDeg: 0 }, 0.05, flatSand);
+    }
+    assert.equal(state.isRunning, false);
+    assert.ok(state.speed < 6.0 && state.speed > 5.0, `expected walk speed (~5.6) after Shift release, got ${state.speed}`);
+
+    // Releasing movement resets hold timer and stops running completely
+    for (let i = 0; i < 25; i++) {
+        stepCharacterPhysics(state, { forward: 0, right: 0, sprint: false, jump: false, cameraYawDeg: 0 }, 0.05, flatSand);
+    }
     assert.equal(state.moveHoldTime, 0);
     assert.equal(state.isRunning, false);
+    assert.ok(state.speed < 0.1, `expected character to stop when movement released, got ${state.speed}`);
 
     // Running continuously for 60s triggers a 5s exhausted rest where movement and jump are locked
     state.runTimer = 0;

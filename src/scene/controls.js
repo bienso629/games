@@ -116,11 +116,62 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
         presetNav.appendChild(btn);
     });
 
+    let activePresetIdx = 0;
+
     function setActivePreset(id) {
+        const idx = PRESETS.findIndex((p) => p.id === id);
+        if (idx >= 0) activePresetIdx = idx;
         presetNav.querySelectorAll('button').forEach((b) => {
             b.classList.toggle('active', b.dataset.preset === id);
         });
     }
+
+    const cyclePreset = (delta = 1) => {
+        const nextIdx = (activePresetIdx + delta + PRESETS.length) % PRESETS.length;
+        const p = PRESETS[nextIdx];
+        setActivePreset(p.id);
+        syncOutputs(p);
+        onPreset(p);
+        closeMenu();
+        return p;
+    };
+
+    const toggleStudio = () => {
+        panel.hidden = !panel.hidden;
+        toggleBtn?.setAttribute('aria-pressed', String(!panel.hidden));
+        closeMenu();
+        return !panel.hidden;
+    };
+
+    const toggleMode = () => {
+        const mode = onToggleMode();
+        setBtnLabel(modeBtn, mode === 'follow' ? 'Free Cam' : 'Play Yenai');
+        closeMenu();
+        return mode;
+    };
+
+    const openMenuAt = (x, y) => {
+        if (!contextMenu) return;
+        contextMenu.hidden = false;
+        const rect = contextMenu.getBoundingClientRect();
+        const pad = 8;
+        const left = Math.max(pad, Math.min(window.innerWidth - rect.width - pad, x));
+        const top = Math.max(pad, Math.min(window.innerHeight - rect.height - pad, y));
+        contextMenu.style.left = `${left}px`;
+        contextMenu.style.top = `${top}px`;
+    };
+
+    const toggleMenu = () => {
+        if (!contextMenu) return false;
+        if (!contextMenu.hidden) {
+            closeMenu();
+            return false;
+        }
+        contextMenu.hidden = false;
+        const rect = contextMenu.getBoundingClientRect();
+        openMenuAt((window.innerWidth - rect.width) * 0.5, (window.innerHeight - rect.height) * 0.5);
+        return true;
+    };
 
     const bindSlider = (key, target) => {
         const el = sliders[key];
@@ -212,14 +263,7 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
     window.addEventListener('contextmenu', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
         e.preventDefault();
-        if (!contextMenu) return;
-        contextMenu.hidden = false;
-        const rect = contextMenu.getBoundingClientRect();
-        const pad = 8;
-        const left = Math.max(pad, Math.min(window.innerWidth - rect.width - pad, e.clientX));
-        const top = Math.max(pad, Math.min(window.innerHeight - rect.height - pad, e.clientY));
-        contextMenu.style.left = `${left}px`;
-        contextMenu.style.top = `${top}px`;
+        openMenuAt(e.clientX, e.clientY);
     });
 
     contextMenu?.addEventListener('pointerdown', (e) => {
@@ -260,5 +304,15 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
 
     setActivePreset(PRESETS[0].id);
     syncOutputs(PRESETS[0]);
-    return { setActivePreset, syncOutputs, setDiveActive, closeMenu };
+    return {
+        setActivePreset,
+        syncOutputs,
+        setDiveActive,
+        closeMenu,
+        toggleMenu,
+        toggleStudio,
+        toggleMode,
+        cyclePreset,
+        isMenuOpen: () => Boolean(contextMenu && !contextMenu.hidden)
+    };
 }

@@ -52,7 +52,7 @@ export const CHARACTER_CATALOG = [
             ['Tốc độ đi / chạy', '5.6 m/s · 11.5 m/s'],
             ['Tốc độ bơi / tăng tốc', '4.2 m/s · 9.5 m/s (giữ Shift)'],
             ['Lực nhảy', '6.2 m/s (trọng lực 17.5 m/s²)'],
-            ['Tự động chạy / nghỉ', '2s giữ phím / nghỉ 5s sau 60s chạy']
+            ['Chạy nhanh / nghỉ', 'Giữ Shift để chạy / nghỉ 5s sau 60s chạy']
         ]
     },
     {
@@ -77,6 +77,24 @@ export const CHARACTER_CATALOG = [
             ['Số xúc tua / xương', '8 xúc tua × 14 đốt + 1 gốc (113 khớp)'],
             ['Chu kỳ lặn / nổi', '36 s (lặn sâu -29.2 m dưới sóng)'],
             ['Hoạt ảnh', 'Procedural C² + lò xo giảm chấn tới hạn']
+        ]
+    },
+    {
+        id: 'jetski',
+        name: 'Mô tô nước (Jetski)',
+        subtitle: 'Phương tiện mặt biển',
+        url: './assets/models/jetski.glb',
+        gameScaleLabel: '1.00× (kích thước thật)',
+        fitHeightM: 1.45,
+        defaultYawDeg: 38,
+        defaultPitchDeg: 18,
+        animMode: 'static',
+        stats: [
+            ['Vai trò', 'Phương tiện lái trên mặt biển'],
+            ['Tốc độ tiến / tăng tốc', '25.5 m/s · 38.0 m/s (giữ Shift)'],
+            ['Tốc độ lùi', '11.0 m/s'],
+            ['Bán kính va chạm thân', '0.62 m (3 điểm dò dọc mũi–đuôi)'],
+            ['Điểm ngồi lái', 'seat (0.00, 0.28, -0.14)']
         ]
     }
 ];
@@ -875,6 +893,9 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
                 actionDurations.set(pa.id, pa.duration);
                 actions.push({ id: pa.id, label: pa.label, desc: pa.desc, duration: pa.duration });
             }
+        } else if (spec.animMode === 'static') {
+            actionDurations.set('static', 0.0);
+            actions.push({ id: 'static', label: 'Mô hình tĩnh', desc: 'Không có hoạt ảnh gắn sẵn', duration: 0.0 });
         }
 
         // Preserve original material settings so X-Ray <-> Mesh toggles cleanly without drift
@@ -975,10 +996,12 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
         propsEl.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 
         boneSummaryEl.textContent = `Danh sách khớp xương (${entry.rig.joints.length} khớp · ${entry.rig.edges.length} liên kết)`;
-        boneListEl.innerHTML = entry.rig.joints.map((b) => {
-            const side = classifyBoneSide(b.name || '');
-            return `<span class="cv-bone-chip cv-side-${side}">${b.name || 'Bone'}</span>`;
-        }).join('');
+        boneListEl.innerHTML = entry.rig.joints.length > 0
+            ? entry.rig.joints.map((b) => {
+                const side = classifyBoneSide(b.name || '');
+                return `<span class="cv-bone-chip cv-side-${side}">${b.name || 'Bone'}</span>`;
+            }).join('')
+            : '<span class="cv-bone-chip cv-side-core">Không có khung xương (GLB tĩnh)</span>';
     };
 
     const resetOrbit = (entry = loadedCache.get(activeId)) => {

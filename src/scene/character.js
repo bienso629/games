@@ -130,14 +130,14 @@ function normalizeAngleRad(a) {
     return a;
 }
 
-const AUTO_RUN_HOLD_SEC = 2.0;
 const MAX_RUN_SEC = 60.0;
 const EXHAUST_REST_SEC = 5.0;
 
 /**
  * Pure movement step helper (exported for unit tests).
  * Converts camera-relative input into clamped world position over walkable sandbar depth.
- * Holding movement continuously for 2s auto-triggers fast running; 60s of running triggers a 5s tired rest.
+ * Holding Shift sprints fast; releasing Shift returns smoothly to walking (or idle when movement stops).
+ * 60s of running triggers a 5s tired rest.
  */
 function resolveCharacterObstacles(x, z, vx, vz, charMinY, charMaxY, radius, obstacles) {
     if (!obstacles || obstacles.length === 0) return { x, z, vx, vz };
@@ -308,7 +308,7 @@ export function stepCharacterPhysics(
         canMove = false;
     } else if (mag > 1e-4) {
         state.moveHoldTime += dt;
-        const wantRun = Boolean(input.sprint) || state.moveHoldTime >= AUTO_RUN_HOLD_SEC;
+        const wantRun = Boolean(input.sprint);
         state.isRunning = wantRun;
         if (wantRun) {
             state.runTimer += dt;
@@ -1045,21 +1045,23 @@ export async function createPlayerCharacter(app, options = {}) {
             state.diveTargetDepth = Math.min(1.85, maxDive);
             return true;
         },
-        update(dt, cameraYawDeg, cameraPitchDeg = 0) {
+        update(dt, cameraYawDeg, cameraPitchDeg = 0, extInput = null) {
             if (riding) return;
-            let forward = 0;
-            let right = 0;
+            let kbForward = 0;
+            let kbRight = 0;
             if (enabled) {
-                if (keys.has('KeyW') || keys.has('ArrowUp')) forward += 1;
-                if (keys.has('KeyS') || keys.has('ArrowDown')) forward -= 1;
-                if (keys.has('KeyD') || keys.has('ArrowRight')) right += 1;
-                if (keys.has('KeyA') || keys.has('ArrowLeft')) right -= 1;
+                if (keys.has('KeyW') || keys.has('ArrowUp')) kbForward += 1;
+                if (keys.has('KeyS') || keys.has('ArrowDown')) kbForward -= 1;
+                if (keys.has('KeyD') || keys.has('ArrowRight')) kbRight += 1;
+                if (keys.has('KeyA') || keys.has('ArrowLeft')) kbRight -= 1;
             }
+            const forward = enabled ? Math.max(-1, Math.min(1, kbForward + (extInput?.forward ?? 0))) : 0;
+            const right = enabled ? Math.max(-1, Math.min(1, kbRight + (extInput?.right ?? 0))) : 0;
             const shiftHeld = enabled && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
-            const sprint = shiftHeld;
-            const toggleDive = enabled && state.isSwimming && diveToggleQueued;
+            const sprint = shiftHeld || Boolean(enabled && extInput?.sprint);
+            const toggleDive = enabled && state.isSwimming && (diveToggleQueued || Boolean(extInput?.toggleDive));
             diveToggleQueued = false;
-            const jump = (state.isDiving || state.isSwimming) ? false : jumpQueued;
+            const jump = (state.isDiving || state.isSwimming) ? false : (jumpQueued || Boolean(enabled && extInput?.jump));
             jumpQueued = false;
 
             const dyn = getDynamicObstacles && state.isSwimming ? getDynamicObstacles(state.x, state.z) : null;

@@ -317,14 +317,14 @@ def sample_run(t):
     #   u=0.88: peak high-knee power drive matching reference photo (hip -68, knee 104, dorsiflexed ankle)
     leg_keys = [
         # (u,    hip,  knee,  foot_w, toe_w)
-        (0.00,  -60.0,  44.0,   -8.0,  -8.0),
-        (0.14,  -22.0,  26.0,    0.0,   0.0),
-        (0.25,   -2.0,  18.0,    0.0,   0.0),
-        (0.38,   36.0,  10.0,   30.0,   4.0),
-        (0.50,   50.0,  10.0,   44.0,  32.0),
-        (0.62,   30.0,  78.0,   52.0,  46.0),
-        (0.75,   -6.0, 118.0,   84.0,  80.0),
-        (0.88,  -70.0, 106.0,   16.0,  14.0),
+        (0.00,  -68.0,  46.0,  -10.0,  -8.0),
+        (0.14,  -26.0,  28.0,    0.0,   0.0),
+        (0.25,   -4.0,  18.0,    0.0,   0.0),
+        (0.38,   34.0,  10.0,   30.0,   4.0),
+        (0.50,   48.0,  10.0,   44.0,  32.0),
+        (0.62,   26.0,  86.0,   54.0,  46.0),
+        (0.75,  -24.0, 120.0,   74.0,  70.0),
+        (0.88,  -86.0, 104.0,   10.0,   8.0),
     ]
     # Periodic arm cycle (left arm at u=t opposite right leg, right arm at u=t+0.5):
     #   u=0.00/0.88: crisp horizontal front drive (swing -24..-20, elbow 78 -> forearm ~-102 slightly upward)
@@ -355,17 +355,18 @@ def sample_run(t):
     up_add = 2.8
     leg_add = 5.8
 
-    # Engaged, locked core (~15 deg straight sprint lean), minimal hip drop/sway, firm squared shoulders, level gaze.
+    # Engaged sprint lean with natural counter-rotating pelvis/ribcage and staggered front-back shoulders.
+    # Clavicles inherit Chest's exact 14 deg forward lean so the tank-top back straps never shear or crack!
     pm = {
-        'Hips':       [((0, 0, 1),  3.2 * c), ((0, 1, 0), 0.9 * s), ((1, 0, 0), 13.5)],
-        'Spine':      [((0, 0, 1),  0.8 * c), ((1, 0, 0), 14.5)],
-        'Spine1':     [((0, 0, 1), -0.8 * c), ((1, 0, 0), 15.0)],
-        'Spine2':     [((0, 0, 1), -2.2 * c), ((1, 0, 0), 15.5)],
-        'Chest':      [((0, 0, 1), -3.5 * c), ((1, 0, 0), 15.5)],
-        'Neck':       [((0, 0, 1), -1.0 * c), ((1, 0, 0),  4.5)],
-        'Head':       [((0, 0, 1),  0.0),     ((1, 0, 0),  0.5)],
-        'Clavicle_L': [((0, 1, 0),  3.0),     ((0, 0, 1), -3.5 * c)],
-        'Clavicle_R': [((0, 1, 0), -3.0),     ((0, 0, 1), -3.5 * c)],
+        'Hips':       [((0, 0, 1),   5.8 * c), ((0, 1, 0), 1.8 * s), ((1, 0, 0), 12.5)],
+        'Spine':      [((0, 0, 1),   1.5 * c), ((1, 0, 0), 13.0)],
+        'Spine1':     [((0, 0, 1),  -2.0 * c), ((1, 0, 0), 13.5)],
+        'Spine2':     [((0, 0, 1),  -5.5 * c), ((1, 0, 0), 14.0)],
+        'Chest':      [((0, 0, 1),  -9.0 * c), ((1, 0, 0), 14.0)],
+        'Neck':       [((0, 0, 1),  -6.0 * c), ((1, 0, 0),  8.5)],
+        'Head':       [((0, 0, 1),  -1.5 * c), ((1, 0, 0),  1.5)],
+        'Clavicle_L': [((0, 0, 1), -12.0 * c), ((0, 1, 0),  3.0 - 2.0 * c), ((1, 0, 0), 14.0)],
+        'Clavicle_R': [((0, 0, 1), -12.0 * c), ((0, 1, 0), -3.0 - 2.0 * c), ((1, 0, 0), 14.0)],
 
         'UpLeg_R':      [((0, 0, 1),  yaw_up), ((0, 1, 0), -up_add),  ((1, 0, 0), hip_r)],
         'UpLegTwist_R': [((0, 0, 1),  yaw_ut), ((0, 1, 0), -up_add),  ((1, 0, 0), hip_r)],
@@ -379,8 +380,8 @@ def sample_run(t):
     }
     add_foot_and_toe(pm, 'R', toe_in, leg_add, hip_r + knee_r, foot_wr, toe_wr)
     add_foot_and_toe(pm, 'L', toe_in, leg_add, hip_l + knee_l, foot_wl, toe_wl)
-    add_arm_and_hand(pm, 'L', 82.5, swing_l, elbow_l, (38, 44, 48, 52), 24)
-    add_arm_and_hand(pm, 'R', 82.5, swing_r, elbow_r, (38, 44, 48, 52), 24)
+    add_arm_and_hand(pm, 'L', 82.5, swing_l, elbow_l, (1, 2, 2, 3), 2)
+    add_arm_and_hand(pm, 'R', 82.5, swing_r, elbow_r, (1, 2, 2, 3), 2)
     # Grounded stance/push-off with crisp explosive aerial stride peaks around u=0.0/0.5.
     flight_keys = [(0.00, 0.056), (0.12, 0.000), (0.25, 0.000), (0.36, 0.000), (0.50, 0.056), (0.62, 0.000), (0.75, 0.000), (0.86, 0.000)]
     [flight] = sample_periodic_keys(flight_keys, t)

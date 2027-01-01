@@ -973,7 +973,7 @@ export async function createJetski(app, ocean, options = {}) {
             applyTransform();
             updateOceanWake();
         },
-        update(dt, cameraEntity) {
+        update(dt, cameraEntity, extInput = null) {
             let forward = 0;
             let right = 0;
             let sprint = false;
@@ -982,7 +982,9 @@ export async function createJetski(app, ocean, options = {}) {
                 if (keys.has('KeyS') || keys.has('ArrowDown')) forward -= 1;
                 if (keys.has('KeyD') || keys.has('ArrowRight')) right += 1;
                 if (keys.has('KeyA') || keys.has('ArrowLeft')) right -= 1;
-                sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+                forward = Math.max(-1, Math.min(1, forward + (extInput?.forward ?? 0)));
+                right = Math.max(-1, Math.min(1, right + (extInput?.right ?? 0)));
+                sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || Boolean(extInput?.sprint);
             }
             const probeHeights = updateOceanProbe();
             stepJetskiPhysics(

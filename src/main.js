@@ -24,6 +24,7 @@ import { DEFAULT_KRAKEN_POS, createKraken } from './scene/kraken.js';
 import { ROCK_PLACEMENTS, loadCoastRocks } from './scene/coastRocks.js';
 import { CameraController } from './scene/cameraController.js';
 import { PRESETS, mountControls } from './scene/controls.js';
+import { createGamepadManager } from './scene/gamepad.js';
 
 async function bootstrap() {
     const canvas = document.getElementById('viewport');
@@ -31,6 +32,8 @@ async function bootstrap() {
     const loader = document.getElementById('loader');
     const statusBackend = document.getElementById('hud-backend');
     const statusFps = document.getElementById('hud-fps');
+    const statusGamepad = document.getElementById('hud-gamepad');
+    const statusGamepadName = document.getElementById('hud-gamepad-name');
 
     const fail = (err) => {
         console.error(err);
@@ -239,15 +242,24 @@ async function bootstrap() {
 
         let simPaused = false;
         let viewerPrevPaused = false;
+        let viewerOpen = false;
         const characterViewer = createCharacterViewer({
             mainApp: app,
             onVisibilityChange: (open) => {
+                viewerOpen = Boolean(open);
                 if (open) {
                     viewerPrevPaused = simPaused;
                     simPaused = true;
                 } else {
                     simPaused = viewerPrevPaused;
                 }
+            }
+        });
+
+        const gamepad = createGamepadManager({
+            onConnectionChange: (connected, label) => {
+                if (statusGamepad) statusGamepad.hidden = !connected;
+                if (statusGamepadName) statusGamepadName.textContent = label || 'PS Pad';
             }
         });
 
@@ -281,11 +293,40 @@ async function bootstrap() {
         app.on('update', (dt) => {
             const clampedDt = Math.min(dt, 0.05);
             const simDt = simPaused ? 0 : clampedDt;
+            const gp = gamepad.poll(viewerOpen);
+            if (!viewerOpen) {
+                if (gp.toggleMenu) ui.toggleMenu();
+                if (gp.toggleStudio) ui.toggleStudio();
+                if (gp.toggleMode) ui.toggleMode();
+                if (gp.presetStep !== 0) ui.cyclePreset(gp.presetStep);
+                if (gp.mount && controller.mode === 'follow') toggleMountJetski();
+                if (gp.toggleDive) {
+                    if (ui.isMenuOpen()) ui.closeMenu();
+                    else ui.setDiveActive(toggleDive());
+                }
+            }
+            const playerGp = gp.connected
+                ? { forward: gp.forward, right: gp.right, sprint: gp.sprint, jump: gp.jump }
+                : null;
+            const jetskiGp = gp.connected
+                ? { forward: gp.jetskiForward, right: gp.right, sprint: gp.sprint }
+                : null;
+            const camGp = gp.connected
+                ? {
+                    lookX: gp.lookX,
+                    lookY: gp.lookY,
+                    zoom: gp.zoom,
+                    moveForward: gp.forward,
+                    moveRight: gp.right,
+                    moveUp: gp.vertical,
+                    sprint: gp.sprint
+                }
+                : null;
             swimAnimClock += simDt;
             ocean.update(simDt, cameraEntity);
-            player.update(clampedDt, controller.followYaw, controller.followPitch);
+            player.update(clampedDt, controller.followYaw, controller.followPitch, playerGp);
             jetski.setAudioMuted(simPaused);
-            jetski.update(clampedDt, cameraEntity);
+            jetski.update(clampedDt, cameraEntity, jetskiGp);
             if (player.isRiding && controller.mode === 'follow' && Math.abs(jetski.state.speed) > 0.6) {
                 const desiredYaw = (jetski.state.yaw * 180.0) / Math.PI + 180.0;
                 let diff = desiredYaw - controller.followYaw;
@@ -311,7 +352,7 @@ async function bootstrap() {
                 }
             }
             ui.setDiveActive(player.state.isDiving);
-            controller.update(clampedDt);
+            controller.update(clampedDt, camGp);
             const camP = controller.pos;
             const camFwd = cameraEntity.forward;
             const nearX = camP.x + camFwd.x * 0.35;
@@ -476,6 +517,7 @@ async function bootstrap() {
             characterViewer,
             jetski,
             controller,
+            gamepad,
             toggleMountJetski,
             toggleDive,
             presets: PRESETS,
