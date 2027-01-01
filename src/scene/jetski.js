@@ -1,3 +1,4 @@
+import { getCachedAssetFile } from './assetCache.js';
 import {
     Asset,
     BLEND_NORMAL,
@@ -418,7 +419,7 @@ export function stepJetskiPhysics(
 
 function loadJetskiContainer(app, url) {
     return new Promise((resolve, reject) => {
-        const asset = new Asset('jetski-water-bike', 'container', { url });
+        const asset = new Asset('jetski-water-bike', 'container', getCachedAssetFile(url));
         asset.once('load', () => resolve(asset.resource));
         asset.once('error', (err) => reject(new Error(`Failed to load ${url}: ${err}`)));
         app.assets.add(asset);

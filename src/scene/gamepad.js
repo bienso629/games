@@ -35,15 +35,16 @@ const NEUTRAL_SNAPSHOT = Object.freeze({
     jetskiForward: 0,
     lookX: 0,
     lookY: 0,
-    vertical: 0,
     zoom: 0,
     sprint: false,
     jump: false,
     toggleDive: false,
     mount: false,
     toggleStudio: false,
-    toggleMode: false,
     toggleMenu: false,
+    menuStep: 0,
+    menuConfirm: false,
+    menuCancel: false,
     presetStep: 0
 });
 
@@ -112,6 +113,7 @@ export function mapGamepadSnapshot(gp, prevPressed = []) {
 
     const dpadUp = pressed[PS_BUTTONS.DPAD_UP] ? 1 : 0;
     const dpadDown = pressed[PS_BUTTONS.DPAD_DOWN] ? 1 : 0;
+    const menuStep = edge(PS_BUTTONS.DPAD_DOWN) ? 1 : (edge(PS_BUTTONS.DPAD_UP) ? -1 : 0);
     const presetStep = edge(PS_BUTTONS.DPAD_RIGHT) ? 1 : (edge(PS_BUTTONS.DPAD_LEFT) ? -1 : 0);
 
     const sprint = Boolean(
@@ -131,15 +133,16 @@ export function mapGamepadSnapshot(gp, prevPressed = []) {
             jetskiForward,
             lookX: right.x,
             lookY: right.y,
-            vertical: triggerAxis,
             zoom: dpadDown - dpadUp,
             sprint,
             jump: edge(PS_BUTTONS.CROSS),
             toggleDive: edge(PS_BUTTONS.CIRCLE),
             mount: edge(PS_BUTTONS.SQUARE),
             toggleStudio: edge(PS_BUTTONS.TRIANGLE),
-            toggleMode: edge(PS_BUTTONS.L1),
             toggleMenu: edge(PS_BUTTONS.OPTIONS),
+            menuStep,
+            menuConfirm: edge(PS_BUTTONS.CROSS),
+            menuCancel: edge(PS_BUTTONS.TRIANGLE),
             presetStep
         },
         pressed
@@ -165,6 +168,7 @@ function pickActiveGamepad(list) {
  */
 export function createGamepadManager({ onConnectionChange = null } = {}) {
     let prevPressed = [];
+    let prevStickMenuDir = 0;
     let lastConnected = false;
     let lastLabel = '';
     let lastActiveId = '';
@@ -215,6 +219,7 @@ export function createGamepadManager({ onConnectionChange = null } = {}) {
             const gp = readRaw();
             if (!gp) {
                 prevPressed = [];
+                prevStickMenuDir = 0;
                 lastActiveId = '';
                 notifyIfChanged(false, '');
                 return NEUTRAL_SNAPSHOT;
@@ -222,10 +227,21 @@ export function createGamepadManager({ onConnectionChange = null } = {}) {
             const idKey = `${gp.index ?? 0}:${gp.id || ''}`;
             if (idKey !== lastActiveId) {
                 prevPressed = [];
+                prevStickMenuDir = 0;
                 lastActiveId = idKey;
             }
             const { snapshot, pressed } = mapGamepadSnapshot(gp, prevPressed);
             prevPressed = pressed;
+            const leftY = -snapshot.forward;
+            let stickDir = prevStickMenuDir;
+            if (leftY > 0.55) stickDir = 1;
+            else if (leftY < -0.55) stickDir = -1;
+            else if (Math.abs(leftY) < 0.35) stickDir = 0;
+            const stickMenuStep = (stickDir !== 0 && stickDir !== prevStickMenuDir) ? stickDir : 0;
+            prevStickMenuDir = stickDir;
+            if (snapshot.menuStep === 0 && stickMenuStep !== 0) {
+                snapshot.menuStep = stickMenuStep;
+            }
             notifyIfChanged(true, snapshot.label);
             if (blocked) {
                 return { ...NEUTRAL_SNAPSHOT, connected: true, id: snapshot.id, label: snapshot.label };

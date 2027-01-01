@@ -1,3 +1,4 @@
+import { getCachedAssetFile } from './assetCache.js';
 import {
     AnimStateGraph,
     Asset,
@@ -116,7 +117,7 @@ function createProjectedShadow(app, sourceMeshInstance) {
 
 function loadGlbContainer(app, url) {
     return new Promise((resolve, reject) => {
-        const asset = new Asset('yenai-character', 'container', { url });
+        const asset = new Asset('yenai-character', 'container', getCachedAssetFile(url));
         asset.once('load', () => resolve(asset.resource));
         asset.once('error', (err) => reject(new Error(`Failed to load ${url}: ${err}`)));
         app.assets.add(asset);
@@ -843,7 +844,7 @@ export async function createPlayerCharacter(app, options = {}) {
     const onKeyDown = (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
         keys.add(e.code);
-        if (enabled && !riding && e.code.startsWith('Arrow')) {
+        if (enabled && !riding && (e.code.startsWith('Arrow') || e.code === 'Space')) {
             e.preventDefault();
         }
         if (enabled && !riding && !e.repeat && e.code === 'Space') {

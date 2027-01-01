@@ -25,26 +25,98 @@ import { ROCK_PLACEMENTS, loadCoastRocks } from './scene/coastRocks.js';
 import { CameraController } from './scene/cameraController.js';
 import { PRESETS, mountControls } from './scene/controls.js';
 import { createGamepadManager } from './scene/gamepad.js';
+import {
+    formatBytes,
+    formatSpeed,
+    preloadStartupAssets,
+    registerServiceWorker,
+    revokePreloadedBlobUrls
+} from './scene/assetCache.js';
 
 async function bootstrap() {
     const canvas = document.getElementById('viewport');
     const errorBox = document.getElementById('error-overlay');
     const loader = document.getElementById('loader');
+    const loaderPct = document.getElementById('loader-pct');
+    const loaderCacheBadge = document.getElementById('loader-cache-badge');
+    const loaderText = document.getElementById('loader-text');
+    const loaderTrack = document.getElementById('loader-track');
+    const loaderFill = document.getElementById('loader-fill');
+    const loaderDetail = document.getElementById('loader-detail');
+    const loaderRetry = document.getElementById('loader-retry');
+    const loaderChips = new Map(
+        Array.from(document.querySelectorAll('[data-loader-group]')).map((el) => [el.dataset.loaderGroup, el])
+    );
     const statusBackend = document.getElementById('hud-backend');
     const statusFps = document.getElementById('hud-fps');
     const statusGamepad = document.getElementById('hud-gamepad');
     const statusGamepadName = document.getElementById('hud-gamepad-name');
 
+    loaderRetry?.addEventListener('click', () => window.location.reload());
+
+    const updateLoaderUI = (prog) => {
+        const pct = Math.max(0, Math.min(100, Math.round(prog.pct || 0)));
+        if (loaderFill) loaderFill.style.width = `${pct}%`;
+        if (loaderPct) loaderPct.textContent = `${pct}%`;
+        loaderTrack?.setAttribute('aria-valuenow', String(pct));
+        if (loaderCacheBadge) {
+            if (prog.allFromCache) {
+                loaderCacheBadge.textContent = 'Từ bộ nhớ đệm';
+                loaderCacheBadge.classList.add('cached');
+            } else if (prog.cacheHits > 0 && prog.networkDone === 0 && prog.doneCount < prog.totalCount) {
+                loaderCacheBadge.textContent = `Cache ${prog.cacheHits}/${prog.totalCount}`;
+                loaderCacheBadge.classList.add('cached');
+            } else if (prog.cacheHits > 0) {
+                loaderCacheBadge.textContent = `Cache ${prog.cacheHits} · Tải mới ${prog.totalCount - prog.cacheHits}`;
+                loaderCacheBadge.classList.remove('cached');
+            } else {
+                loaderCacheBadge.textContent = 'Đang tải & lưu cache';
+                loaderCacheBadge.classList.remove('cached');
+            }
+        }
+        if (loaderText) {
+            loaderText.textContent = prog.allFromCache
+                ? 'Đã lấy từ bộ nhớ đệm, đang dựng cảnh...'
+                : (prog.doneCount >= prog.totalCount ? 'Đang dựng đại dương & nhân vật...' : 'Đang tải tài nguyên đại dương...');
+        }
+        if (loaderDetail) {
+            const parts = [`${prog.doneCount}/${prog.totalCount} tệp`];
+            if (prog.totalBytes > 0) {
+                parts.push(`${formatBytes(prog.loadedBytes)} / ${formatBytes(prog.totalBytes)}`);
+            }
+            const spd = formatSpeed(prog.speedBps);
+            if (spd && !prog.allFromCache) parts.push(spd);
+            loaderDetail.textContent = parts.join(' · ');
+        }
+        if (Array.isArray(prog.groups)) {
+            for (const g of prog.groups) {
+                const chip = loaderChips.get(g.name);
+                if (chip) chip.classList.toggle('done', g.done);
+            }
+        }
+    };
+
     const fail = (err) => {
         console.error(err);
-        if (loader) loader.hidden = true;
-        if (errorBox) {
+        if (loaderText) loaderText.textContent = 'Tải tài nguyên thất bại';
+        if (loaderDetail) loaderDetail.textContent = String(err?.message || err);
+        if (loaderRetry) loaderRetry.hidden = false;
+        if (errorBox && loader?.hidden) {
             errorBox.hidden = false;
             errorBox.textContent = String(err?.stack || err);
         }
     };
 
     try {
+        registerServiceWorker();
+
+        // Start downloading/reading cached assets immediately alongside WebGL2 + shader setup.
+        let preloadMaxPct = 0;
+        const preloadPromise = preloadStartupAssets((prog) => {
+            preloadMaxPct = Math.max(preloadMaxPct, Math.min(99, prog.pct));
+            updateLoaderUI({ ...prog, pct: preloadMaxPct });
+        });
+
         const device = await createGraphicsDevice(canvas, {
             deviceTypes: ['webgl2'],
             antialias: true,
@@ -85,24 +157,35 @@ async function bootstrap() {
         cameraFrame.bloom.blurLevel = 8;
         cameraFrame.update();
 
-        const initial = PRESETS[0];
-        const params = new URLSearchParams(window.location.search);
-        const startPresetId = params.get('preset');
-        const startPreset = PRESETS.find((p) => p.id === startPresetId) ?? initial;
-        const startFft = Number(params.get('fft')) || 512;
+        const startPreset = PRESETS[0];
+        const startFft = 512;
 
         const sky = new SkySystem(app, startPreset.sky);
         const ocean = new OceanSystem(app, { ...startPreset.ocean, fftSize: startFft });
         ocean.setSky(sky);
 
-        const terrain = await createCoastalTerrain(app);
-        terrain.syncSky(sky);
+        const preloadStats = await preloadPromise;
+        if (loaderText) {
+            loaderText.textContent = preloadStats.cacheHits === preloadStats.totalCount
+                ? 'Đã lấy từ bộ nhớ đệm, đang khởi tạo cảnh 3D...'
+                : 'Đã lưu cache, đang khởi tạo cảnh 3D...';
+        }
+        if (loaderCacheBadge) {
+            loaderCacheBadge.textContent = preloadStats.cacheHits === preloadStats.totalCount
+                ? `Cache sẵn sàng · ${preloadStats.totalCount} tệp`
+                : `Đã lưu cache · ${preloadStats.totalCount} tệp`;
+            loaderCacheBadge.classList.add('cached');
+        }
+        if (loaderFill) loaderFill.style.width = '99%';
+        if (loaderPct) loaderPct.textContent = '99%';
+
         const vegetation = createIslandVegetation(app);
         vegetation.syncSky(sky);
-        terrain.setPalmShadows(vegetation.palms);
         const underwaterReef = createUnderwaterReef(app, cameraEntity);
         underwaterReef.syncSky(sky);
-        const [coastRocks, player, jetski] = await Promise.all([
+
+        const [terrain, coastRocks, player, jetski] = await Promise.all([
+            createCoastalTerrain(app),
             loadCoastRocks(app),
             createPlayerCharacter(app, {
                 x: -118.0,
@@ -117,6 +200,14 @@ async function bootstrap() {
             }),
             createJetski(app, ocean, { x: -114.0, z: 29.0, yaw: Math.PI })
         ]);
+        revokePreloadedBlobUrls();
+        if (loaderFill) loaderFill.style.width = '100%';
+        if (loaderPct) loaderPct.textContent = '100%';
+        loaderTrack?.setAttribute('aria-valuenow', '100');
+        if (loaderText) loaderText.textContent = 'Sẵn sàng ra khơi';
+
+        terrain.syncSky(sky);
+        terrain.setPalmShadows(vegetation.palms);
         jetski.setObstacles(coastRocks.rockVolumes);
         player.setObstacles([...coastRocks.rockVolumes, ...vegetation.palmColliders]);
         if (coastRocks.wallAnchors?.length) {
@@ -218,9 +309,6 @@ async function bootstrap() {
                 storm.state.intensity = p.storm;
                 storm.state.strikeTimer = 0.85;
             }
-            if (controller.mode !== 'follow') {
-                controller.setPresetView(p.view);
-            }
         };
 
         const toggleDive = () => {
@@ -268,16 +356,7 @@ async function bootstrap() {
             onOceanChange: (patch) => ocean.setParameters(patch),
             onSkyChange: (patch) => sky.setParameters(patch),
             onToggleDive: toggleDive,
-            onOpenCharacters: () => characterViewer.open(),
-            onToggleMode: () => {
-                const mode = controller.toggleMode();
-                player.setEnabled(mode === 'follow');
-                return mode;
-            },
-            onTogglePause: () => {
-                controller.paused = !controller.paused;
-                return controller.paused;
-            }
+            onOpenCharacters: () => characterViewer.open()
         });
         ui.setActivePreset(startPreset.id);
         ui.syncOutputs(startPreset);
@@ -294,32 +373,40 @@ async function bootstrap() {
             const clampedDt = Math.min(dt, 0.05);
             const simDt = simPaused ? 0 : clampedDt;
             const gp = gamepad.poll(viewerOpen);
+            const menuWasOpen = ui.isMenuOpen();
+            let menuOpen = menuWasOpen;
             if (!viewerOpen) {
-                if (gp.toggleMenu) ui.toggleMenu();
-                if (gp.toggleStudio) ui.toggleStudio();
-                if (gp.toggleMode) ui.toggleMode();
-                if (gp.presetStep !== 0) ui.cyclePreset(gp.presetStep);
-                if (gp.mount && controller.mode === 'follow') toggleMountJetski();
-                if (gp.toggleDive) {
-                    if (ui.isMenuOpen()) ui.closeMenu();
-                    else ui.setDiveActive(toggleDive());
+                if (gp.toggleMenu) {
+                    menuOpen = ui.toggleMenu();
+                } else if (menuOpen) {
+                    if (gp.menuCancel) {
+                        ui.closeMenu();
+                        menuOpen = false;
+                    } else if (gp.menuStep !== 0) {
+                        ui.moveMenuSelection(gp.menuStep);
+                    } else if (gp.menuConfirm) {
+                        ui.activateMenuSelection();
+                        menuOpen = ui.isMenuOpen();
+                    }
+                } else {
+                    if (gp.toggleStudio) ui.toggleStudio();
+                    if (gp.presetStep !== 0) ui.cyclePreset(gp.presetStep);
+                    if (gp.mount) toggleMountJetski();
+                    if (gp.toggleDive) ui.setDiveActive(toggleDive());
                 }
             }
-            const playerGp = gp.connected
+            const gameplayGp = gp.connected && !menuOpen && !menuWasOpen;
+            const playerGp = gameplayGp
                 ? { forward: gp.forward, right: gp.right, sprint: gp.sprint, jump: gp.jump }
                 : null;
-            const jetskiGp = gp.connected
+            const jetskiGp = gameplayGp
                 ? { forward: gp.jetskiForward, right: gp.right, sprint: gp.sprint }
                 : null;
-            const camGp = gp.connected
+            const camGp = gameplayGp
                 ? {
                     lookX: gp.lookX,
                     lookY: gp.lookY,
-                    zoom: gp.zoom,
-                    moveForward: gp.forward,
-                    moveRight: gp.right,
-                    moveUp: gp.vertical,
-                    sprint: gp.sprint
+                    zoom: gp.zoom
                 }
                 : null;
             swimAnimClock += simDt;
@@ -528,8 +615,7 @@ async function bootstrap() {
                     ui.syncOutputs(p);
                     applyPreset(p);
                 }
-            },
-            setSimPaused(v) { simPaused = Boolean(v); }
+            }
         };
     } catch (err) {
         fail(err);

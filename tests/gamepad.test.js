@@ -57,7 +57,6 @@ test('mapGamepadSnapshot maps sticks, analog R2/L2 triggers, sprint, zoom, and r
             [PS_BUTTONS.CIRCLE]: true,
             [PS_BUTTONS.SQUARE]: true,
             [PS_BUTTONS.TRIANGLE]: true,
-            [PS_BUTTONS.L1]: true,
             [PS_BUTTONS.OPTIONS]: true,
             [PS_BUTTONS.DPAD_RIGHT]: true,
             [PS_BUTTONS.DPAD_DOWN]: true,
@@ -73,15 +72,16 @@ test('mapGamepadSnapshot maps sticks, analog R2/L2 triggers, sprint, zoom, and r
     assert.ok(first.snapshot.lookX < -0.35);
     assert.ok(first.snapshot.lookY > 0.65);
     assert.ok(first.snapshot.jetskiForward > 0.7 && first.snapshot.jetskiForward < 0.8);
-    assert.equal(first.snapshot.vertical, first.snapshot.jetskiForward);
     assert.equal(first.snapshot.zoom, 1);
     assert.equal(first.snapshot.sprint, true);
     assert.equal(first.snapshot.jump, true);
     assert.equal(first.snapshot.toggleDive, true);
     assert.equal(first.snapshot.mount, true);
     assert.equal(first.snapshot.toggleStudio, true);
-    assert.equal(first.snapshot.toggleMode, true);
     assert.equal(first.snapshot.toggleMenu, true);
+    assert.equal(first.snapshot.menuStep, 1);
+    assert.equal(first.snapshot.menuConfirm, true);
+    assert.equal(first.snapshot.menuCancel, true);
     assert.equal(first.snapshot.presetStep, 1);
 
     // Holding the same buttons on the next frame suppresses repeat edge triggers
@@ -92,8 +92,10 @@ test('mapGamepadSnapshot maps sticks, analog R2/L2 triggers, sprint, zoom, and r
     assert.equal(second.snapshot.toggleDive, false);
     assert.equal(second.snapshot.mount, false);
     assert.equal(second.snapshot.toggleStudio, false);
-    assert.equal(second.snapshot.toggleMode, false);
     assert.equal(second.snapshot.toggleMenu, false);
+    assert.equal(second.snapshot.menuStep, 0);
+    assert.equal(second.snapshot.menuConfirm, false);
+    assert.equal(second.snapshot.menuCancel, false);
     assert.equal(second.snapshot.presetStep, 0);
 });
 
@@ -151,6 +153,18 @@ test('createGamepadManager tracks connection changes and suppresses gameplay whe
         assert.ok(unblocked.forward > 0.99);
         assert.equal(unblocked.sprint, true);
         assert.equal(unblocked.jump, false);
+        assert.equal(unblocked.menuStep, 0);
+
+        // Returning stick to center then pushing down emits a single menuStep = 1 edge
+        pads = [makePad({ axes: [0, 0, 0, 0] })];
+        assert.equal(manager.poll(false).menuStep, 0);
+        pads = [makePad({ axes: [0, 0.9, 0, 0] })];
+        assert.equal(manager.poll(false).menuStep, 1);
+        assert.equal(manager.poll(false).menuStep, 0);
+        pads = [makePad({ axes: [0, 0, 0, 0] })];
+        assert.equal(manager.poll(false).menuStep, 0);
+        pads = [makePad({ axes: [0, -0.9, 0, 0] })];
+        assert.equal(manager.poll(false).menuStep, -1);
 
         pads = [];
         const gone = manager.poll(false);

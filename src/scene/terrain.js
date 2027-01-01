@@ -1,3 +1,4 @@
+import { getCachedAssetFile } from './assetCache.js';
 import {
     Asset,
     Entity,
@@ -501,7 +502,17 @@ void main() {
 
 function loadTexture(app, url) {
     return new Promise((resolve, reject) => {
-        const asset = new Asset(url, 'texture', { url });
+        const existing = app.assets.find(url, 'texture');
+        if (existing) {
+            if (existing.resource) {
+                resolve(existing.resource);
+                return;
+            }
+            existing.once('load', () => resolve(existing.resource));
+            existing.once('error', (err) => reject(new Error(`Failed to load ${url}: ${err}`)));
+            return;
+        }
+        const asset = new Asset(url, 'texture', getCachedAssetFile(url));
         asset.once('load', () => {
             const tex = asset.resource;
             tex.addressU = ADDRESS_REPEAT;

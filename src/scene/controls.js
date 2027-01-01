@@ -58,19 +58,56 @@ export const PRESETS = [
     }
 ];
 
-export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMode, onTogglePause, onToggleDive, onOpenCharacters }) {
+export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleDive, onOpenCharacters }) {
     const contextMenu = document.getElementById('context-menu');
     const presetNav = document.getElementById('preset-bar');
     const panel = document.getElementById('studio-panel');
     const toggleBtn = document.getElementById('btn-studio');
-    const modeBtn = document.getElementById('btn-mode');
-    const pauseBtn = document.getElementById('btn-pause');
     const diveBtn = document.getElementById('btn-dive');
     const charBtn = document.getElementById('btn-characters');
     const fsBtn = document.getElementById('btn-fullscreen');
 
+    let menuIndex = -1;
+
+    const getMenuButtons = () => (contextMenu ? Array.from(contextMenu.querySelectorAll('button')) : []);
+
+    const clearMenuHighlight = () => {
+        getMenuButtons().forEach((b) => b.classList.remove('gp-selected'));
+        menuIndex = -1;
+    };
+
+    const setMenuSelection = (idx) => {
+        const btns = getMenuButtons();
+        if (btns.length === 0) return -1;
+        menuIndex = ((idx % btns.length) + btns.length) % btns.length;
+        btns.forEach((b, i) => b.classList.toggle('gp-selected', i === menuIndex));
+        btns[menuIndex].scrollIntoView?.({ block: 'nearest' });
+        return menuIndex;
+    };
+
+    const moveMenuSelection = (delta = 1) => {
+        if (!contextMenu || contextMenu.hidden) return -1;
+        if (menuIndex < 0) return setMenuSelection(delta < 0 ? getMenuButtons().length - 1 : 0);
+        return setMenuSelection(menuIndex + delta);
+    };
+
+    const activateMenuSelection = () => {
+        if (!contextMenu || contextMenu.hidden) return false;
+        const btns = getMenuButtons();
+        const target = btns[menuIndex >= 0 ? menuIndex : 0];
+        if (!target) return false;
+        target.click();
+        return true;
+    };
+
     const closeMenu = () => {
-        if (contextMenu) contextMenu.hidden = true;
+        if (contextMenu) {
+            clearMenuHighlight();
+            if (document.activeElement instanceof HTMLElement && contextMenu.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
+            contextMenu.hidden = true;
+        }
     };
 
     const setBtnLabel = (btn, text) => {
@@ -143,13 +180,6 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
         return !panel.hidden;
     };
 
-    const toggleMode = () => {
-        const mode = onToggleMode();
-        setBtnLabel(modeBtn, mode === 'follow' ? 'Free Cam' : 'Play Yenai');
-        closeMenu();
-        return mode;
-    };
-
     const openMenuAt = (x, y) => {
         if (!contextMenu) return;
         contextMenu.hidden = false;
@@ -170,8 +200,17 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
         contextMenu.hidden = false;
         const rect = contextMenu.getBoundingClientRect();
         openMenuAt((window.innerWidth - rect.width) * 0.5, (window.innerHeight - rect.height) * 0.5);
+        setMenuSelection(0);
         return true;
     };
+
+    // Sync gamepad highlight when user hovers menu buttons with mouse/pointer.
+    contextMenu?.addEventListener('pointerover', (e) => {
+        const btn = e.target?.closest?.('button');
+        if (!btn) return;
+        const idx = getMenuButtons().indexOf(btn);
+        if (idx >= 0) setMenuSelection(idx);
+    });
 
     const bindSlider = (key, target) => {
         const el = sliders[key];
@@ -199,12 +238,6 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
     toggleBtn?.addEventListener('click', () => {
         panel.hidden = !panel.hidden;
         toggleBtn.setAttribute('aria-pressed', String(!panel.hidden));
-        closeMenu();
-    });
-
-    modeBtn?.addEventListener('click', () => {
-        const mode = onToggleMode();
-        setBtnLabel(modeBtn, mode === 'follow' ? 'Free Cam' : 'Play Yenai');
         closeMenu();
     });
 
@@ -253,12 +286,6 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
     document.addEventListener('webkitfullscreenchange', syncFsMenuItem);
     syncFsMenuItem();
 
-    pauseBtn?.addEventListener('click', () => {
-        const paused = onTogglePause();
-        setBtnLabel(pauseBtn, paused ? 'Resume' : 'Pause');
-        closeMenu();
-    });
-
     // Right-click anywhere opens the unified controls & scene context menu clamped inside viewport.
     window.addEventListener('contextmenu', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -276,19 +303,42 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
         if (!contextMenu.contains(e.target)) closeMenu();
     });
 
+    const GAME_PREVENT_KEYS = new Set([
+        'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+        'Tab', 'Slash', 'Quote', 'Backspace'
+    ]);
+
+    const isNativeControl = (target) => Boolean(target?.closest?.('#error-overlay, input, select'));
+
+    // Keep text selection and accidental HTML drags off the game canvas/HUD.
+    document.addEventListener('selectstart', (e) => {
+        if (isNativeControl(e.target)) return;
+        e.preventDefault();
+    });
+    document.addEventListener('dragstart', (e) => {
+        if (isNativeControl(e.target)) return;
+        e.preventDefault();
+    });
+
+    // Drop focus off buttons right after click so Space/Arrow stay bound to gameplay, never UI buttons.
+    document.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.('button');
+        if (btn && btn instanceof HTMLElement) btn.blur();
+    });
+
     window.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === 'Escape') {
             closeMenu();
             return;
         }
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+        if (GAME_PREVENT_KEYS.has(e.code)) {
+            e.preventDefault();
+        }
         if (e.key === 'h' || e.key === 'H') {
             panel.hidden = !panel.hidden;
             toggleBtn?.setAttribute('aria-pressed', String(!panel.hidden));
-            closeMenu();
-        } else if (e.key === 'c' || e.key === 'C') {
-            const mode = onToggleMode();
-            setBtnLabel(modeBtn, mode === 'follow' ? 'Free Cam' : 'Play Yenai');
             closeMenu();
         } else if ((e.key === 'v' || e.key === 'V') && onToggleDive) {
             setDiveActive(onToggleDive());
@@ -310,8 +360,9 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleMo
         setDiveActive,
         closeMenu,
         toggleMenu,
+        moveMenuSelection,
+        activateMenuSelection,
         toggleStudio,
-        toggleMode,
         cyclePreset,
         isMenuOpen: () => Boolean(contextMenu && !contextMenu.hidden)
     };
