@@ -1,3 +1,4 @@
+import { bindAudioUnlockListeners, configurePlaybackAudioSession, resumeAudioContext } from './audioSession.js';
 import {
     BLEND_ADDITIVE,
     BLEND_NORMAL,
@@ -354,6 +355,7 @@ function createStormAudio() {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return false;
         try {
+            configurePlaybackAudioSession();
             ctx = new AudioCtx();
             masterGain = ctx.createGain();
             masterGain.gain.value = 0.0;
@@ -410,16 +412,16 @@ function createStormAudio() {
         }
     };
 
+    // Unlock eagerly on the first real touch/pointer/click/key gesture (even before switching to Storm Tempest)
+    // so switching scenes with a PS controller on iPadOS produces rain/wind/thunder immediately.
     const unlock = () => {
-        if (!active) return;
         if (!ensure()) return;
-        if (ctx.state === 'suspended') {
-            ctx.resume().catch(() => {});
+        if (ctx.state !== 'running') {
+            resumeAudioContext(ctx);
         }
     };
 
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
+    const unbindUnlock = bindAudioUnlockListeners(unlock);
 
     return {
         setMuted(flag) {
@@ -456,8 +458,7 @@ function createStormAudio() {
             src.stop(start + 3.9);
         },
         destroy() {
-            window.removeEventListener('pointerdown', unlock);
-            window.removeEventListener('keydown', unlock);
+            unbindUnlock();
             if (ctx) ctx.close().catch(() => {});
         }
     };

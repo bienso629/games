@@ -1,3 +1,5 @@
+import { bindAudioUnlockListeners, configurePlaybackAudioSession, resumeAudioContext } from './audioSession.js';
+
 /**
  * Procedural Web Audio API jet-ski engine synthesizer (clean-room, zero external audio files).
  * Layers a warm 2-stroke/4-stroke rumble, harmonic exhaust pulse, and velocity-scaled water-jet
@@ -21,6 +23,7 @@ export function createJetskiAudio() {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return false;
         try {
+            configurePlaybackAudioSession();
             ctx = new AudioCtx();
             masterGain = ctx.createGain();
             masterGain.gain.value = 0.0;
@@ -111,10 +114,13 @@ export function createJetskiAudio() {
 
     function unlock() {
         if (!ensureInit() || !ctx) return;
-        if (ctx.state === 'suspended') {
-            ctx.resume().catch(() => {});
+        if (ctx.state !== 'running') {
+            resumeAudioContext(ctx);
         }
     }
+
+    // Unlock eagerly on the first real touch/pointer/click/key gesture so mounting via PS gamepad works on iPadOS.
+    const unbindUnlock = bindAudioUnlockListeners(unlock);
 
     return {
         unlock,
@@ -151,6 +157,7 @@ export function createJetskiAudio() {
         },
         destroy() {
             destroyed = true;
+            unbindUnlock();
             if (ctx) {
                 try { ctx.close(); } catch {}
                 ctx = null;

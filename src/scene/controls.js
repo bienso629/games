@@ -66,6 +66,9 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleDi
     const diveBtn = document.getElementById('btn-dive');
     const charBtn = document.getElementById('btn-characters');
     const fsBtn = document.getElementById('btn-fullscreen');
+    const fsNotice = document.getElementById('fs-notice');
+    let fsNoticeTimer = null;
+    let fsNoticeCanRetry = false;
 
     let menuIndex = -1;
 
@@ -259,28 +262,78 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleDi
         onOpenCharacters?.();
     });
 
+    const hideFsNotice = () => {
+        if (fsNoticeTimer) {
+            clearTimeout(fsNoticeTimer);
+            fsNoticeTimer = null;
+        }
+        fsNoticeCanRetry = false;
+        if (fsNotice) fsNotice.hidden = true;
+    };
+
+    const showFsNotice = (message, canRetry = false) => {
+        if (!fsNotice) return;
+        if (fsNoticeTimer) clearTimeout(fsNoticeTimer);
+        fsNoticeCanRetry = canRetry;
+        fsNotice.textContent = message;
+        fsNotice.hidden = false;
+        fsNoticeTimer = setTimeout(hideFsNotice, 6500);
+    };
+
     const syncFsMenuItem = () => {
         if (!fsBtn) return;
         const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
         setBtnLabel(fsBtn, active ? 'Exit Fullscreen' : 'Fullscreen');
         fsBtn.setAttribute('aria-pressed', String(active));
+        if (active) hideFsNotice();
+    };
+
+    const toggleFullscreen = () => {
+        const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        if (active) {
+            const exit = document.exitFullscreen || document.webkitExitFullscreen;
+            if (!exit) {
+                showFsNotice('Không thể thoát toàn màn hình từ trình duyệt này.');
+                return;
+            }
+            try {
+                Promise.resolve(exit.call(document)).catch(() => {
+                    showFsNotice('Hãy bấm ESC hoặc chạm nút Fullscreen để thoát.');
+                });
+            } catch {
+                showFsNotice('Hãy bấm ESC hoặc chạm nút Fullscreen để thoát.');
+            }
+            return;
+        }
+
+        const rootEl = document.documentElement;
+        const req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+        const supported = Boolean(req) && (document.fullscreenEnabled !== false || document.webkitFullscreenEnabled === true);
+        if (!supported) {
+            showFsNotice('Trình duyệt không hỗ trợ Fullscreen. Trên iPad chọn Chia sẻ -> Thêm vào Màn hình chính.');
+            return;
+        }
+        try {
+            Promise.resolve(req.call(rootEl)).then(hideFsNotice).catch(() => {
+                // Gamepad polling runs outside a browser user-activation gesture, so browsers reject requestFullscreen().
+                showFsNotice('Trình duyệt chặn Fullscreen từ tay cầm. Chạm vào đây để bật toàn màn hình.', true);
+            });
+        } catch {
+            showFsNotice('Trình duyệt chặn Fullscreen từ tay cầm. Chạm vào đây để bật toàn màn hình.', true);
+        }
     };
 
     fsBtn?.addEventListener('click', () => {
-        const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-        try {
-            if (active) {
-                const exit = document.exitFullscreen || document.webkitExitFullscreen;
-                Promise.resolve(exit?.call(document)).catch(() => {});
-            } else {
-                const rootEl = document.documentElement;
-                const req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
-                Promise.resolve(req?.call(rootEl)).catch(() => {});
-            }
-        } catch {
-            // Ignore fullscreen rejection in restricted environments.
-        }
+        toggleFullscreen();
         closeMenu();
+    });
+    fsNotice?.addEventListener('click', () => {
+        if (fsNoticeCanRetry) {
+            hideFsNotice();
+            toggleFullscreen();
+        } else {
+            hideFsNotice();
+        }
     });
     document.addEventListener('fullscreenchange', syncFsMenuItem);
     document.addEventListener('webkitfullscreenchange', syncFsMenuItem);
