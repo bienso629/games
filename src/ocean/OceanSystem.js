@@ -63,8 +63,8 @@ export class OceanSystem {
         this.time = 0.0;
         this.foamTex = createFoamTexture(this.device, 256);
         this.mesh = createAdaptiveOceanMesh(this.device, {
-            radialSegments: 180,
-            rings: 150,
+            radialSegments: options.radialSegments ?? 180,
+            rings: options.rings ?? 150,
             innerRadius: 0.4,
             outerRadius: 2200.0
         });

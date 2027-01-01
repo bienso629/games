@@ -58,7 +58,7 @@ export const PRESETS = [
     }
 ];
 
-export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleDive, onOpenCharacters }) {
+export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleDive, onOpenCharacters, initialFft = null }) {
     const contextMenu = document.getElementById('context-menu');
     const presetNav = document.getElementById('preset-bar');
     const panel = document.getElementById('studio-panel');
@@ -234,6 +234,9 @@ export function mountControls({ onPreset, onOceanChange, onSkyChange, onToggleDi
     bindSlider('sunAzimuthDeg', onSkyChange);
     bindSlider('haze', onSkyChange);
 
+    if (qualitySel && initialFft) {
+        qualitySel.value = String(initialFft);
+    }
     qualitySel?.addEventListener('change', () => {
         onOceanChange({ fftSize: Number(qualitySel.value) });
     });

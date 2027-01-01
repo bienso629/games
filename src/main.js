@@ -25,6 +25,7 @@ import { ROCK_PLACEMENTS, loadCoastRocks } from './scene/coastRocks.js';
 import { CameraController } from './scene/cameraController.js';
 import { PRESETS, mountControls } from './scene/controls.js';
 import { createGamepadManager } from './scene/gamepad.js';
+import { createPerformanceProfile } from './scene/deviceProfile.js';
 import {
     formatBytes,
     formatSpeed,
@@ -117,19 +118,20 @@ async function bootstrap() {
             updateLoaderUI({ ...prog, pct: preloadMaxPct });
         });
 
+        const perf = createPerformanceProfile();
         const device = await createGraphicsDevice(canvas, {
             deviceTypes: ['webgl2'],
-            antialias: true,
+            antialias: perf.antialias,
             alpha: false,
             depth: true,
             stencil: true,
-            preserveDrawingBuffer: true
+            preserveDrawingBuffer: perf.preserveDrawingBuffer
         });
 
         const app = new Application(canvas, { graphicsDevice: device });
         app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
         app.setCanvasResolution(RESOLUTION_AUTO);
-        app.graphicsDevice.maxPixelRatio = Math.min(window.devicePixelRatio || 1, 3);
+        app.graphicsDevice.maxPixelRatio = perf.maxPixelRatio;
 
         window.addEventListener('resize', () => app.resizeCanvas());
 
@@ -151,17 +153,22 @@ async function bootstrap() {
         cameraFrame.rendering.sceneColorMap = true;
         cameraFrame.rendering.sceneDepthMap = true;
         cameraFrame.rendering.stencil = true;
-        cameraFrame.rendering.samples = Math.min(4, device.maxSamples || 1);
-        cameraFrame.bloom.enabled = true;
+        cameraFrame.rendering.samples = Math.min(perf.msaaSamples, device.maxSamples || 1);
+        cameraFrame.bloom.enabled = perf.bloomEnabled;
         cameraFrame.bloom.intensity = 0.008;
         cameraFrame.bloom.blurLevel = 8;
         cameraFrame.update();
 
         const startPreset = PRESETS[0];
-        const startFft = 512;
+        const startFft = perf.fftSize;
 
-        const sky = new SkySystem(app, startPreset.sky);
-        const ocean = new OceanSystem(app, { ...startPreset.ocean, fftSize: startFft });
+        const sky = new SkySystem(app, { ...startPreset.sky, shadowResolution: perf.shadowResolution });
+        const ocean = new OceanSystem(app, {
+            ...startPreset.ocean,
+            fftSize: startFft,
+            radialSegments: perf.oceanRadialSegments,
+            rings: perf.oceanRings
+        });
         ocean.setSky(sky);
 
         const preloadStats = await preloadPromise;
@@ -356,7 +363,8 @@ async function bootstrap() {
             onOceanChange: (patch) => ocean.setParameters(patch),
             onSkyChange: (patch) => sky.setParameters(patch),
             onToggleDive: toggleDive,
-            onOpenCharacters: () => characterViewer.open()
+            onOpenCharacters: () => characterViewer.open(),
+            initialFft: startFft
         });
         ui.setActivePreset(startPreset.id);
         ui.syncOutputs(startPreset);
@@ -605,6 +613,7 @@ async function bootstrap() {
             jetski,
             controller,
             gamepad,
+            perf,
             toggleMountJetski,
             toggleDive,
             presets: PRESETS,

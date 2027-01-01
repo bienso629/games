@@ -117,7 +117,7 @@ export class SkySystem {
             color: new Color(1, 0.96, 0.9),
             intensity: 2.6,
             castShadows: true,
-            shadowResolution: 4096,
+            shadowResolution: options.shadowResolution ?? 4096,
             shadowDistance: 170,
             shadowBias: 0.08,
             normalOffsetBias: 0.04
