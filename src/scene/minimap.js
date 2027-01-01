@@ -8,6 +8,34 @@ const MAP_BOUNDS = {
 };
 
 /**
+ * Resolves the live world coordinate displayed as the player marker on the minimap.
+ * While riding the jetski, player.state stays frozen at the mount point on shore,
+ * so follow mode must track jetski.state instead (keeping surface y >= 0 so wave
+ * troughs do not show a bogus underwater depth readout).
+ */
+export function resolveMinimapFocus(mode, player, jetski, camPos) {
+    if (mode === 'follow') {
+        if (player?.isRiding && jetski?.state) {
+            return {
+                x: jetski.state.x,
+                y: Math.max(0, jetski.state.y),
+                z: jetski.state.z
+            };
+        }
+        return {
+            x: player.state.x,
+            y: player.state.y,
+            z: player.state.z
+        };
+    }
+    return {
+        x: camPos.x,
+        y: camPos.y,
+        z: camPos.z
+    };
+}
+
+/**
  * Lightweight nautical bathymetry minimap pinned top-left:
  * pre-renders exact sampleCoastHeight terrain + rocky reef footprints once onto an offscreen
  * canvas, then composites live player/camera heading, jetski, distance to the reef canyon, and depth.

@@ -31,6 +31,7 @@ import {
     KRAKEN_SCALE,
     SLAM_DURATION,
     evalIdleArmJoint,
+    evalOctopusBreathPose,
     evalSlamJointDeg
 } from './kraken.js';
 
@@ -481,20 +482,20 @@ function applyOctopusMaterialPolish(inst) {
                 mat.update();
             } else if (mName.includes('sucker')) {
                 mat.diffuseVertexColor = true;
-                mat.gloss = 0.62;
-                mat.specular = new Color(0.45, 0.38, 0.34);
-                mat.emissive = new Color(0.08, 0.04, 0.03);
-                mat.emissiveIntensity = 0.10;
+                mat.gloss = 0.42;
+                mat.specular = new Color(0.38, 0.24, 0.18);
+                mat.emissive = new Color(0.09, 0.04, 0.02);
+                mat.emissiveIntensity = 0.08;
                 mat.update();
             } else {
-                mat.diffuse = new Color(0.80, 0.62, 0.50);
-                mat.gloss = 0.66;
-                mat.bumpiness = 1.35;
+                mat.diffuse = new Color(0.94, 0.84, 0.76);
+                mat.gloss = 0.36;
+                mat.bumpiness = 0.85;
                 mat.useMetalness = true;
-                mat.metalness = 0.05;
+                mat.metalness = 0.04;
                 if (mat.diffuseMap) mat.emissiveMap = mat.diffuseMap;
-                mat.emissive = new Color(0.90, 0.65, 0.48);
-                mat.emissiveIntensity = 0.05;
+                mat.emissive = new Color(0.96, 0.72, 0.54);
+                mat.emissiveIntensity = 0.03;
                 mat.update();
             }
         }
@@ -639,7 +640,17 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
         rimLight.setLocalEulerAngles(-24, 180, 0);
         viewerApp.root.addChild(rimLight);
 
-        viewerApp.scene.ambientLight = new Color(0.28, 0.34, 0.42);
+        const underLight = new Entity('ViewerUnderBounce');
+        underLight.addComponent('light', {
+            type: 'directional',
+            color: new Color(1.0, 0.90, 0.78),
+            intensity: 1.15,
+            castShadows: false
+        });
+        underLight.setLocalEulerAngles(-80, 12, 0);
+        viewerApp.root.addChild(underLight);
+
+        viewerApp.scene.ambientLight = new Color(0.34, 0.36, 0.40);
         createFloorGrid(viewerApp);
         skeletonOverlay = createSkeletonOverlay(viewerApp, 240, 240);
 
@@ -676,7 +687,17 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
                     timeEl.textContent = dur > 0 ? `${procClock.toFixed(2)} / ${dur.toFixed(2)}s` : 'Tư thế gốc';
                 }
 
-                // Drive octopus arm rig directly using shared kraken.js C2 math
+                // Drive octopus mantle breath + arm rig directly using shared kraken.js C2 math
+                if (actionDef.id === 'rest') {
+                    entry.modelPivot.setLocalPosition(0, 0, 0);
+                    entry.modelPivot.setLocalEulerAngles(0, 0, 0);
+                    entry.modelPivot.setLocalScale(1, 1, 1);
+                } else {
+                    const breath = evalOctopusBreathPose(procClock);
+                    entry.modelPivot.setLocalPosition(0, breath.heaveNorm * 0.45, 0);
+                    entry.modelPivot.setLocalEulerAngles(breath.pitchDeg * 0.75, 0, breath.rollDeg * 0.75);
+                    entry.modelPivot.setLocalScale(breath.scaleXZ, breath.scaleY, breath.scaleXZ);
+                }
                 const modelRot = entry.modelPivot.getRotation();
                 modelRot.transformVector(Vec3.UP, tmpYawWorld);
                 tmpYawWorld.normalize();
@@ -1055,7 +1076,7 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
         lastY = e.clientY;
         if (dragMode === 'orbit') {
             orbit.yawDeg -= dx * 0.45;
-            orbit.pitchDeg = Math.max(-45, Math.min(75, orbit.pitchDeg + dy * 0.35));
+            orbit.pitchDeg = Math.max(-84, Math.min(78, orbit.pitchDeg + dy * 0.35));
         } else {
             orbit.targetY = Math.max(-1.0, Math.min(4.0, orbit.targetY + dy * 0.005 * orbit.distance));
         }

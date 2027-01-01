@@ -35,110 +35,114 @@ VERIFY_DIR = os.path.join(ROOT_DIR, ".verify", "blender")
 # Blender coords: +X = viewer-right (monster-left), -Y = FRONT (facing glTF +Z / camera), +Y = BACK, +Z = UP.
 # Every arm originates snugly at the central underside oral hub (~0, 0.3, 0.2), sweeps outward & DOWN,
 # and ends in a tight asymmetric spiral curl matching frames t_1.5, t_2.5, t_4.0, t_10.5, t_13.5, t_16.5!
+# Exact (Y, Z) curves traced directly off preview/grid_ref.png (Normal_movement 00:02, 1280x720, 50 px/m),
+# shifted by origin (Y0=+0.75, Z0=+0.30) so all 8 roots center snugly at (0,0,0) for clean rigging & game parity!
 ARM_DEFS = [
-    # 0: Front-Right (viewer-right foreground, dramatic forward arch curling cleanly inward-up)
+    # 0: FR — foreground diving steeply down-left (grid Y=-4.1) then arching smoothly right across seabed (Y=+1.2, Z=-3.1)
     {
         "name": "FR",
         "pts": [
-            (0.45, -0.45,  0.40),
-            (1.65, -1.90, -0.35),
-            (3.15, -4.05, -0.75),
-            (4.35, -5.85, -1.85),
-            (4.10, -6.95, -3.55),
+            (0.55, -0.78,  0.00),
+            (1.55, -2.45, -1.10),
+            (2.25, -4.15, -2.75),
+            (1.95, -4.45, -3.70),
+            (1.35, -2.75, -3.05),
+            (0.75, -0.55, -2.70),
+            (0.38,  0.55, -3.18),
         ],
-        "curl_r": 1.12, "curl_turns": 6.0, "curl_plane": "up_back",
-        "base_r": 1.10, "tip_r": 0.08, "sucker_roll": 0.28, "curl_axis": (0.88, 0.45, 0.0),
+        "stem_frac": 0.92, "curl_r": 0.36, "curl_turns": 0.55, "curl_up": False,
+        "base_r": 0.78, "tip_r": 0.092, "sucker_roll": 0.35, "curl_axis": (1.0, 0.0, 0.0),
     },
-    # 1: Front-Left (viewer-left foreground, drapes forward-left-down into a bold tight bottom curl)
+    # 1: FL — long sweeping left-front ribbon curling gracefully UP at grid (Y=-9.8, Z=-1.6)
     {
         "name": "FL",
         "pts": [
-            (-0.45, -0.45,  0.40),
-            (-1.55, -2.05, -0.45),
-            (-2.85, -4.25, -1.45),
-            (-3.45, -5.95, -3.15),
-            (-2.65, -6.65, -4.90),
+            (-0.55, -0.78,  0.00),
+            (-1.25, -2.95, -0.78),
+            (-2.05, -5.55, -1.95),
+            (-2.45, -8.05, -2.70),
+            (-2.15, -9.85, -2.30),
         ],
-        "curl_r": 1.18, "curl_turns": 6.2, "curl_plane": "up_in",
-        "base_r": 1.12, "tip_r": 0.08, "sucker_roll": -0.32, "curl_axis": (-0.65, 0.72, 0.0),
+        "stem_frac": 0.76, "curl_r": 0.78, "curl_turns": 4.5, "curl_up": True,
+        "base_r": 0.78, "tip_r": 0.088, "sucker_roll": -0.35, "curl_axis": (-0.98, 0.18, 0.0),
     },
-    # 2: Mid-Front-Right (sweeps wide right in a flowing S-wave plunging low then curling tight inward)
+    # 2: MFR — iconic horizontal foreground showpiece arm with bold facing suckers & tight C-loop under snout (grid Y=+1.5..+8.4)
     {
         "name": "MFR",
         "pts": [
-            (0.68, -0.10,  0.42),
-            (2.45, -0.85, -0.25),
-            (4.95, -2.05, -1.05),
-            (7.35, -2.75, -2.45),
-            (8.85, -2.45, -3.95),
+            (0.76, -0.10, -0.22),
+            (3.15,  1.65, -0.35),
+            (4.30,  3.95, -0.35),
+            (4.50,  5.85, -0.45),
+            (4.15,  6.75,  0.02),
         ],
-        "curl_r": 1.32, "curl_turns": 6.1, "curl_plane": "up_in",
-        "base_r": 1.14, "tip_r": 0.08, "sucker_roll": 0.42, "curl_axis": (0.18, 0.98, 0.0),
+        "stem_frac": 0.65, "curl_r": 0.76, "curl_turns": 5.20, "curl_up": True,
+        "base_r": 0.88, "tip_r": 0.104, "sucker_roll": 1.38, "curl_axis": (0.98, -0.12, 0.0),
     },
-    # 3: Mid-Front-Left (iconic wide arching left drape curving steeply down into prominent tight spiral)
+    # 3: MFL — mid-left behind FL curling up into the cute fern spiral at grid (Y=-6.0, Z=-0.5)
     {
         "name": "MFL",
         "pts": [
-            (-0.68, -0.10,  0.42),
-            (-2.55, -0.80, -0.15),
-            (-5.25, -1.75, -0.75),
-            (-7.85, -2.20, -2.15),
-            (-9.25, -1.75, -3.65),
+            (-0.76, -0.15, -0.05),
+            (-3.20, -2.35, -0.68),
+            (-4.95, -4.65, -1.72),
+            (-5.85, -6.10, -2.02),
+            (-6.20, -6.55, -1.25),
         ],
-        "curl_r": 1.38, "curl_turns": 6.3, "curl_plane": "up_in",
-        "base_r": 1.15, "tip_r": 0.08, "sucker_roll": -0.44, "curl_axis": (-0.18, 0.98, 0.0),
+        "stem_frac": 0.72, "curl_r": 0.60, "curl_turns": 5.2, "curl_up": True,
+        "base_r": 0.76, "tip_r": 0.090, "sucker_roll": -0.38, "curl_axis": (-0.98, 0.18, 0.0),
     },
-    # 4: Mid-Back-Right (cascades steeply downward-right-back, wavy tail curling tightly upward)
+    # 4: MBR — dives gracefully below MFR down-right to grid (Y=+5.8, Z=-2.9) then hooks left (spread inward in X!)
     {
         "name": "MBR",
         "pts": [
-            (0.65,  0.48,  0.45),
-            (2.25,  1.55, -0.45),
-            (4.25,  2.95, -1.85),
-            (6.05,  4.05, -3.35),
-            (7.45,  4.55, -4.35),
+            (0.72,  0.42, -0.12),
+            (1.55,  2.45, -0.80),
+            (2.15,  4.85, -1.55),
+            (2.10,  5.95, -2.40),
+            (1.60,  5.15, -3.25),
         ],
-        "curl_r": 1.25, "curl_turns": 5.9, "curl_plane": "up_in",
-        "base_r": 1.08, "tip_r": 0.08, "sucker_roll": 0.36, "curl_axis": (-0.42, 0.90, 0.0),
+        "stem_frac": 0.88, "curl_r": 0.44, "curl_turns": 1.0, "curl_up": False,
+        "base_r": 0.74, "tip_r": 0.086, "sucker_roll": 0.55, "curl_axis": (0.95, 0.25, 0.0),
     },
-    # 5: Mid-Back-Left (deep waving curtain draping wide left-back with tight upward spiral hook)
+    # 5: MBL — center-left underbelly dipping low behind FR (grid Y=-2..+1.5, Z=-2.6)
     {
         "name": "MBL",
         "pts": [
-            (-0.65,  0.48,  0.45),
-            (-2.35,  1.65, -0.35),
-            (-4.55,  3.15, -1.55),
-            (-6.55,  4.35, -3.05),
-            (-8.15,  4.95, -3.85),
+            (-0.72,  0.42, -0.12),
+            (-2.15,  0.55, -1.25),
+            (-2.75, -0.25, -2.45),
+            (-2.15, -1.50, -2.90),
+            (-1.25, -2.20, -2.50),
         ],
-        "curl_r": 1.28, "curl_turns": 6.0, "curl_plane": "up_in",
-        "base_r": 1.08, "tip_r": 0.08, "sucker_roll": -0.36, "curl_axis": (0.42, 0.90, 0.0),
+        "stem_frac": 0.76, "curl_r": 0.52, "curl_turns": 3.0, "curl_up": True,
+        "base_r": 0.72, "tip_r": 0.084, "sucker_roll": -0.35, "curl_axis": (-0.95, 0.25, 0.0),
     },
-    # 6: Back-Right (sweeps far behind the mantle belly then flicks upward in an upturned spiral curl)
+    # 6: BR — rear-right stepping down then curling softly left underneath at grid (Y=+2.5, Z=-3.4) (tucked inward in X!)
     {
         "name": "BR",
         "pts": [
-            (0.45,  0.80,  0.50),
-            (1.45,  2.85, -0.20),
-            (2.85,  5.55, -1.15),
-            (3.95,  8.15, -1.75),
-            (4.35,  9.95, -1.55),
+            (0.54,  0.80, -0.12),
+            (0.55,  1.65, -1.25),
+            (0.85,  2.85, -2.45),
+            (0.95,  3.55, -3.35),
+            (0.70,  2.25, -3.70),
         ],
-        "curl_r": 1.15, "curl_turns": 5.8, "curl_plane": "up_in",
-        "base_r": 1.00, "tip_r": 0.08, "sucker_roll": 0.25, "curl_axis": (-0.82, 0.56, 0.0),
+        "stem_frac": 0.86, "curl_r": 0.46, "curl_turns": 1.4, "curl_up": False,
+        "base_r": 0.70, "tip_r": 0.082, "sucker_roll": 0.35, "curl_axis": (0.92, -0.35, 0.0),
     },
-    # 7: Back-Left (sweeps behind left flank and curls gracefully up at the end)
+    # 7: BL — rear-left balancing coil behind belly (grid Y=+2.5..+4.2, Z=-3.2) (tucked inward in X!)
     {
         "name": "BL",
         "pts": [
-            (-0.45,  0.80,  0.50),
-            (-1.55,  2.95, -0.15),
-            (-3.05,  5.65, -1.05),
-            (-4.25,  8.25, -1.55),
-            (-4.75, 10.15, -1.25),
+            (-0.54,  0.80, -0.12),
+            (-0.70,  1.65, -1.15),
+            (-0.95,  2.80, -2.35),
+            (-0.85,  3.45, -3.25),
+            (-0.55,  2.55, -3.60),
         ],
-        "curl_r": 1.15, "curl_turns": 5.9, "curl_plane": "up_in",
-        "base_r": 1.00, "tip_r": 0.08, "sucker_roll": -0.25, "curl_axis": (0.82, 0.56, 0.0),
+        "stem_frac": 0.84, "curl_r": 0.46, "curl_turns": 1.8, "curl_up": True,
+        "base_r": 0.70, "tip_r": 0.082, "sucker_roll": -0.30, "curl_axis": (-0.92, -0.35, 0.0),
     },
 ]
 
@@ -167,7 +171,7 @@ def eval_arm_spine(arm, n_samples=110):
     pts = [Vector(p) for p in arm["pts"]]
     pm1 = 2.0 * pts[0] - pts[1]
     pp1 = 2.0 * pts[-1] - pts[-2]
-    stem_n = int(n_samples * 0.62)
+    stem_n = int(n_samples * arm.get("stem_frac", 0.72))
     stem = []
     segs = len(pts) - 1
     for i in range(stem_n):
@@ -189,8 +193,10 @@ def eval_arm_spine(arm, n_samples=110):
     if up_curl.length < 1e-4:
         up_curl = Vector((0, 0, 1)).cross(t_vec)
     up_curl.normalize()
-    # Ensure curl sweeps upward/back like real octopus coils
-    if up_curl.z < 0.0:
+    # Respect per-arm curl direction so bottom sweeping ribbons stay true to grid_ref.png
+    if arm.get("curl_up", True) and up_curl.z < 0.0:
+        up_curl = -up_curl
+    elif not arm.get("curl_up", True) and up_curl.z > 0.0:
         up_curl = -up_curl
 
     curl_n = n_samples - stem_n
@@ -203,10 +209,10 @@ def eval_arm_spine(arm, n_samples=110):
     out = list(stem)
     for j in range(1, curl_n + 1):
         frac = j / curl_n
-        # Smoothly decaying radius creates a tight iconic snail/fern spiral whip tip!
-        sr = r0 * math.pow(1.0 - frac * 0.80, 1.35)
-        step_len = max(0.04, sr * dtheta)
-        theta = dtheta * (0.12 + 0.88 * smoothstep(0.0, 0.38, frac))
+        # Big open airy fern spiral matching Screencast 18-17-46.mp4 (00:10, 00:12)
+        sr = r0 * math.pow(1.0 - frac * 0.58, 1.08)
+        step_len = max(0.08, sr * dtheta)
+        theta = dtheta * (0.16 + 0.84 * smoothstep(0.0, 0.34, frac))
         ct, st = math.cos(theta), math.sin(theta)
         next_t = (cur_t * ct + cur_n * st).normalized()
         next_n = (cur_n * ct - cur_t * st).normalized()
@@ -217,9 +223,13 @@ def eval_arm_spine(arm, n_samples=110):
 
 
 def arm_radius_at(arm, s):
-    """Broad flared umbrella shoulder tapering smoothly into a slender coiled whip tip."""
-    flare = 1.0 + 0.34 * math.pow(1.0 - s, 3.2)
-    return (arm["base_r"] * math.pow(1.0 - s, 1.24) + arm["tip_r"] * math.pow(s, 0.82)) * flare
+    """Slender, graceful, long tapered octopus arm matching Normal_movement (00:02/00:03) — NOT fat sausages!"""
+    flare = 1.0 + 0.16 * math.pow(1.0 - s, 2.4)
+    tip_r = max(0.082, arm["tip_r"])
+    base = (arm["base_r"] * math.pow(1.0 - s, 1.18) + tip_r * math.pow(s, 0.85)) * flare
+    # Softly round the very last 4% into a smooth fleshy rounded tip (never a sharp needle)
+    tip_round = math.sqrt(max(0.14, 1.0 - math.pow(smoothstep(0.96, 1.0, s), 2.0) * 0.78))
+    return base * tip_round
 
 
 def compute_arm_frames(spine, arm):
@@ -282,9 +292,9 @@ def make_tube_obj(name, spine, frames, arm, radial_segs=18):
         for j in range(radial_segs):
             a = (j / radial_segs) * math.tau
             ca, sa = math.cos(a), math.sin(a)
-            # Slightly flatter wider underside supporting the broad fleshy peach sucker strip!
-            w_scale = 1.0 + 0.16 * (1.0 - s * 0.5)
-            h_scale = 0.80 if sa > 0.0 else 1.0  # +ni is underside (-Z initially!)
+            # Broad flat muscular ribbon underside cradling giant chunky double-row suckers (00:16)!
+            w_scale = 1.0 + 0.30 * (1.0 - s * 0.35)
+            h_scale = 0.70 if sa > 0.0 else 0.96  # +ni is underside (-Z initially!)
             offset = bi * (ca * rad * w_scale) + ni * (sa * rad * h_scale)
             ring.append(bm.verts.new(p + offset))
         rings.append(ring)
@@ -372,46 +382,88 @@ def build_webbing_cone(spines):
     return objs
 
 
+def make_flared_body_cone(name="FlaredBodyUmbrella"):
+    """Exact diagonal conical sloping skirt traced off preview/overlay_check.png (Normal_movement 00:02):
+    taut concave slope from eye turret (Y=+0.95, Z=+3.55) down-left to arms without turtle hump!"""
+    rings_spec = [
+        ( 3.30,  1.02, 1.32, 1.48, 0.00, 0.00),  # embeds cleanly right beneath eye turrets & mantle collar
+        ( 2.55,  0.76, 1.50, 1.72, 0.02, 0.02),  # sleek diagonal front face beneath eye
+        ( 1.80,  0.42, 1.78, 2.02, 0.05, 0.05),  # taut gentle slope down-left (zero hunched shell!)
+        ( 1.08,  0.08, 2.06, 2.28, 0.10, 0.12),  # delicate concave flare right across shoulders
+        ( 0.48, -0.15, 2.24, 2.40, 0.16, 0.20),  # smooth scalloped hem hugging 8 roots
+        (-0.02, -0.12, 2.04, 2.15, 0.12, 0.14),  # soft rounding into oral underside
+        (-0.48,  0.00, 1.42, 1.50, 0.00, 0.00),  # closes cleanly into mouth star hub
+    ]
+    segs = 40
+    bm = bmesh.new()
+    rings = []
+    arm_angles = [math.atan2(a["pts"][0][1], a["pts"][0][0]) for a in ARM_DEFS]
+    for cz, cy, rx, ry, flute, arch_lift in rings_spec:
+        ring = []
+        for j in range(segs):
+            ang = (j / segs) * math.tau
+            best = 0.0
+            for aa in arm_angles:
+                diff = math.atan2(math.sin(ang - aa), math.cos(ang - aa))
+                best = max(best, math.exp(-((diff / 0.26) ** 2)))
+            rib = flute * best
+            # Arch the skirt rim softly UP in the gaps between arms (graceful concave webbing!)
+            dz = arch_lift * (1.0 - best)
+            sx = math.cos(ang) * rx * (1.0 + rib)
+            sy = cy + math.sin(ang) * ry * (1.0 + rib)
+            ring.append(bm.verts.new(Vector((sx, sy, cz + dz))))
+        rings.append(ring)
+
+    for i in range(len(rings) - 1):
+        for j in range(segs):
+            jn = (j + 1) % segs
+            bm.faces.new((rings[i][j], rings[i][jn], rings[i + 1][jn], rings[i + 1][j]))
+
+    top_c = bm.verts.new(Vector((0.0, rings_spec[0][1], rings_spec[0][0] + 0.12)))
+    bot_c = bm.verts.new(Vector((0.0, rings_spec[-1][1], rings_spec[-1][0] - 0.12)))
+    for j in range(segs):
+        jn = (j + 1) % segs
+        bm.faces.new((top_c, rings[0][jn], rings[0][j]))
+        bm.faces.new((bot_c, rings[-1][j], rings[-1][jn]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
 def build_octopus_body_and_sculpt(spines, frames):
     parts = []
-    # 1) Bulbous pear-shaped swept-back mantle sac matching t_10.5 & t_13.5!
-    parts.append(add_ellipsoid("MantleRear",   (0.0,  4.45, 5.45), (3.55, 4.95, 3.85), rot_euler=(-0.50, 0.0, 0.0)))
-    parts.append(add_ellipsoid("MantleBelly",  (0.0,  2.85, 3.85), (3.25, 3.55, 3.25), rot_euler=(-0.45, 0.0, 0.0)))
-    parts.append(add_ellipsoid("MantleCrown",  (0.0,  5.55, 6.35), (3.20, 3.15, 2.95), rot_euler=(-0.35, 0.0, 0.0)))
-    # 2) Sleek curved muscular neck & head bridge sloping steeply into the oral hub!
-    parts.append(add_ellipsoid("NeckBridge",   (0.0,  0.85, 2.55), (2.55, 2.75, 2.35), rot_euler=(-0.62, 0.0, 0.0)))
-    parts.append(add_ellipsoid("SnoutRidge",   (0.0, -0.78, 1.55), (1.85, 1.75, 1.65), rot_euler=(-0.78, 0.0, 0.0)))
-    parts.append(add_ellipsoid("OralHub",      (0.0,  0.08, 0.38), (2.15, 2.25, 1.45)))
+    # 1) Exact smooth horizontal egg mantle traced against overlay_check.png (Normal_movement 00:02)!
+    parts.append(add_ellipsoid("MantleEgg",  (0.0,  3.62, 2.62), (2.10, 2.66, 1.66), rot_euler=(-0.18, 0.0, 0.0)))
+    parts.append(add_ellipsoid("HeadBridge", (0.0,  1.28, 3.08), (1.66, 1.60, 1.24), rot_euler=(-0.26, 0.0, 0.0)))
+    parts.append(add_ellipsoid("BrowBridge", (0.0,  0.80, 3.62), (1.42, 1.05, 0.66), rot_euler=(-0.20, 0.0, 0.0)))
 
-    # 3) Fierce angry rounded V-shaped brow hoods + thick muscular cheek rims (t_1.5 & t_2.5!)
+    # Sculpted eye hoods snugly cradling the eyeballs + distinct siphon collars on mantle cheeks
     for sgn, tag in ((-1.0, "L"), (1.0, "R")):
-        # Upper heavy overhanging angled brow hood
         parts.append(add_ellipsoid(
-            f"BrowHood_{tag}",
-            (sgn * 1.62, -0.58, 3.22),
-            (0.92, 1.28, 0.72),
-            rot_euler=(0.35, sgn * -0.46, sgn * 0.32),
+            f"EyeTurret_{tag}",
+            (sgn * 1.18, 0.90, 3.74),
+            (0.58, 0.76, 0.56),
+            rot_euler=(0.12, sgn * -0.18, sgn * 0.14),
         ))
-        # Cheek/lower orbital cushion cradling the bottom of the eye socket
         parts.append(add_ellipsoid(
-            f"Cheek_{tag}",
-            (sgn * 1.78, -0.15, 2.02),
-            (0.88, 1.12, 0.62),
-            rot_euler=(0.15, sgn * 0.10, sgn * 0.42),
-        ))
-        # Sculpted upper & lower eyelid rings hugging the eye opening smoothly
-        parts.append(add_ellipsoid(
-            f"RearLid_{tag}",
-            (sgn * 1.98, 0.48, 2.56),
-            (0.56, 0.56, 0.78),
+            f"SiphonCollar_{tag}",
+            (sgn * 1.66, 2.08, 2.50),
+            (0.46, 0.58, 0.64),
+            rot_euler=(0.24, 0.0, sgn * -0.22),
         ))
 
-    # 4) 8 thick seamless muscular draping tentacles
+    # 2) Exact diagonal sloping triangular canopy skirt from eye down-left to the sweeping arms
+    parts.append(make_flared_body_cone("FlaredBodyUmbrella"))
+    parts.append(add_ellipsoid("OralHub", (0.0, -0.05, 0.05), (1.92, 2.00, 0.78)))
+
+    # 3) 8 exact sweeping S-curve tentacles traced from grid_ref.png!
     for i, arm in enumerate(ARM_DEFS):
-        parts.append(make_tube_obj(f"ArmCore_{i}", spines[i], frames[i], arm, radial_segs=20))
-
-    # 5) Thick concave scalloped interbrachial webbing between all 8 adjacent roots
-    parts.extend(build_webbing_cone(spines))
+        parts.append(make_tube_obj(f"ArmCore_{i}", spines[i], frames[i], arm, radial_segs=22))
 
     # Join all body parts -> Voxel Remesh into ONE continuous organic ZBrush-like mesh!
     bpy.ops.object.select_all(action='DESELECT')
@@ -436,14 +488,14 @@ def build_octopus_body_and_sculpt(spines, frames):
     sm.iterations = 14
     bpy.ops.object.modifier_apply(modifier=sm.name)
 
-    # Carve concave eye sockets cleanly under the angry V-shaped brow hoods!
+    # Carve concave eye sockets cleanly inside the sleek integrated brow hoods on Zone 1 (HEAD)!
     eye_centers = {}
     for sgn, tag in ((-1.0, "L"), (1.0, "R")):
         cutter = add_ellipsoid(
             f"SocketCut_{tag}",
-            (sgn * 2.15, -0.32, 2.52),
-            (0.76, 0.74, 0.64),
-            rot_euler=(0.0, 0.0, sgn * 0.48),
+            (sgn * 1.54, 0.82, 3.72),
+            (0.48, 0.50, 0.40),
+            rot_euler=(0.0, 0.0, sgn * 0.35),
         )
         bm_mod = body.modifiers.new(f"Cut_{tag}", type='BOOLEAN')
         bm_mod.operation = 'DIFFERENCE'
@@ -452,17 +504,42 @@ def build_octopus_body_and_sculpt(spines, frames):
         bpy.context.view_layer.objects.active = body
         bpy.ops.object.modifier_apply(modifier=bm_mod.name)
         bpy.data.objects.remove(cutter, do_unlink=True)
-        eye_centers[tag] = Vector((sgn * 1.92, -0.18, 2.52))
+        eye_centers[tag] = Vector((sgn * 1.36, 0.88, 3.72))
 
-    # Gentle frown-furrow + organic mantle muscle wrinkles + soft post-boolean smooth
+        # Subtle recessed gill/siphon fold behind each cheek collar (avoiding deep dark ear pit)
+        siph_cut = add_ellipsoid(
+            f"SiphonCut_{tag}",
+            (sgn * 1.98, 2.30, 2.48),
+            (0.20, 0.18, 0.28),
+            rot_euler=(0.20, 0.0, sgn * -0.20),
+        )
+        bm_sc = body.modifiers.new(f"CutSiph_{tag}", type='BOOLEAN')
+        bm_sc.operation = 'DIFFERENCE'
+        bm_sc.object = siph_cut
+        bm_sc.solver = 'FLOAT'
+        bpy.context.view_layer.objects.active = body
+        bpy.ops.object.modifier_apply(modifier=bm_sc.name)
+        bpy.data.objects.remove(siph_cut, do_unlink=True)
+
+    # Carve a gentle recessed central mouth/beak star dimple on the underside hub
+    beak_cut = add_ellipsoid("BeakCut", (0.0, -0.05, -0.68), (0.38, 0.38, 0.22))
+    bm_beak = body.modifiers.new("Cut_Beak", type='BOOLEAN')
+    bm_beak.operation = 'DIFFERENCE'
+    bm_beak.object = beak_cut
+    bm_beak.solver = 'FLOAT'
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.modifier_apply(modifier=bm_beak.name)
+    bpy.data.objects.remove(beak_cut, do_unlink=True)
+
+    # Extra-silky smooth pass so forehead, cheeks & concave web flow organically (ZERO cauliflower lumps!)
     sm2 = body.modifiers.new("Smooth2", type='SMOOTH')
-    sm2.factor = 0.45
-    sm2.iterations = 5
+    sm2.factor = 0.50
+    sm2.iterations = 9
     bpy.ops.object.modifier_apply(modifier=sm2.name)
 
-    # Decimate slightly to sleek game-ready ~48k tris while preserving crisp brows, curls & eye rims
+    # Decimate slightly to sleek game-ready ~55k tris while preserving crisp brows, plush curls & eye rims
     dec = body.modifiers.new("Decimate", type='DECIMATE')
-    dec.ratio = min(1.0, 26000.0 / max(1, len(body.data.polygons)))
+    dec.ratio = min(1.0, 30000.0 / max(1, len(body.data.polygons)))
     bpy.ops.object.modifier_apply(modifier=dec.name)
 
     body.data.name = "OctopusBody"
@@ -481,7 +558,7 @@ def build_eyeballs(eye_centers):
         # Slightly outward-forward pointing sight direction so eyes read clearly from front & side
         out_dir = Vector((sgn * 0.80, -0.58, 0.08)).normalized()
         rot = Vector((0.0, 0.0, 1.0)).rotation_difference(out_dir).to_matrix().to_4x4()
-        mat = Matrix.Translation(c + out_dir * 0.16) @ rot @ Matrix.Diagonal((0.58, 0.50, 0.58, 1.0))
+        mat = Matrix.Translation(c + out_dir * 0.09) @ rot @ Matrix.Diagonal((0.52, 0.46, 0.52, 1.0))
         bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=1.0, matrix=mat)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new("OctopusEyes")
@@ -498,7 +575,7 @@ def build_eyeballs(eye_centers):
             out_dir = Vector((sgn * 0.80, -0.58, 0.08)).normalized()
             right = Vector((0.0, 0.0, 1.0)).cross(out_dir).normalized()
             up = out_dir.cross(right).normalized()
-            d = (v - (c + out_dir * 0.16)).normalized()
+            d = (v - (c + out_dir * 0.09)).normalized()
             u = 0.5 + d.dot(right) * 0.5
             w = 0.5 + d.dot(up) * 0.5
             uv_layer.data[li].uv = (u, w)
@@ -513,37 +590,42 @@ def build_suckers(spines, frames):
     so skinning NEVER leaks across tight spiral coil turns!"""
     bm = bmesh.new()
     sucker_meta = []  # parallel to vertex creation order
-    sides = 10
+    sides = 14
     profile = [
-        (0.86, -0.20, 0.35),  # buried root inside arm underside (zero floating gaps!)
-        (1.00,  0.14, 0.68),  # plump outer shoulder
-        (1.06,  0.34, 1.00),  # wide pale cream-peach rim
-        (0.68,  0.35, 0.92),  # inner beveled lip
-        (0.46,  0.12, 0.18),  # recessed rosy-brown suction pit
-        (0.05,  0.08, 0.05),  # dark throat center
+        (0.78, -0.45, 0.36),  # deeply buried root inside arm underside (zero floating tip dots!)
+        (1.04,  0.06, 0.78),  # plump wide outer shoulder
+        (1.10,  0.22, 1.00),  # broad flat fleshy ivory-cream rim (matching Normal_movement 00:02!)
+        (0.66,  0.23, 0.96),  # wide soft beveled inner lip
+        (0.42,  0.05, 0.18),  # shallow rosy-amber suction pit
+        (0.05,  0.03, 0.06),  # center throat
     ]
     color_layer = bm.loops.layers.float_color.new("Col")
     for arm_idx, arm in enumerate(ARM_DEFS):
         sp = spines[arm_idx]
         fr = frames[arm_idx]
         n = len(sp)
-        pairs = 20
+        pairs = 18
         for p in range(pairs):
             for row in range(2):
-                s = 0.14 + ((p + row * 0.48) / pairs) * 0.81
-                if s > 0.96:
+                # 18 plump alternating pairs tucked cleanly inside arm tips (s = 0.08..0.89)!
+                s = 0.08 + ((p + row * 0.48) / pairs) * 0.82
+                if s > 0.89:
                     continue
                 idx = min(n - 1, int(s * (n - 1)))
                 arm_r = arm_radius_at(arm, s)
                 ti, bi, ni = fr[idx]
                 side_sgn = -1.0 if row == 0 else 1.0
-                cup_n = (ni * 0.92 + bi * (0.38 * side_sgn)).normalized()
+                cup_n = (ni * 0.96 + bi * (0.24 * side_sgn)).normalized()
                 cup_b = (bi - cup_n * bi.dot(cup_n)).normalized()
                 cup_t = cup_n.cross(cup_b).normalized()
 
-                center = sp[idx] + ni * (arm_r * 0.72) + bi * (side_sgn * arm_r * 0.44)
-                cup_r = max(0.045, arm_r * 0.38)
-                cup_h = max(0.04, arm_r * 0.38)
+                inner_taper = 0.62 + 0.38 * smoothstep(0.06, 0.17, s)
+                tip_taper = 1.0 - 0.42 * smoothstep(0.72, 0.89, s)
+                bury_frac = 0.66 - 0.18 * smoothstep(0.62, 0.89, s)
+                center = sp[idx] + ni * (arm_r * bury_frac) + bi * (side_sgn * arm_r * 0.40)
+                cup_boost = 0.54 if arm["name"] == "MFR" else 0.48
+                cup_r = max(0.032, arm_r * cup_boost * inner_taper * tip_taper)
+                cup_h = max(0.018, arm_r * 0.24 * inner_taper * tip_taper)
 
                 rings = []
                 for rf, hf, ca in profile:
@@ -552,7 +634,7 @@ def build_suckers(spines, frames):
                         ang = (k / sides) * math.tau
                         pt = center + cup_n * (cup_h * hf) + cup_b * (math.cos(ang) * cup_r * rf) + cup_t * (math.sin(ang) * cup_r * rf)
                         ring.append((bm.verts.new(pt), ca))
-                        sucker_meta.append((arm_idx, s))
+                        sucker_meta.append((arm_idx, s, pt.copy()))
                     rings.append(ring)
 
                 for ri in range(len(rings) - 1):
@@ -563,9 +645,10 @@ def build_suckers(spines, frames):
                         f.smooth = True
                         vals = (r0[k][1], r0[kn][1], r1[kn][1], r1[k][1])
                         for loop, val in zip(f.loops, vals):
-                            cr = 0.38 + 0.50 * val
-                            cg = 0.16 + 0.44 * val
-                            cb = 0.12 + 0.34 * val
+                            # Bright creamy ivory-peach rims contrasting against rich terracotta skin (00:02!)
+                            cr = 0.42 + 0.56 * val
+                            cg = 0.24 + 0.54 * val
+                            cb = 0.15 + 0.45 * val
                             loop[color_layer] = (cr, cg, cb, 1.0)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -578,9 +661,10 @@ def build_suckers(spines, frames):
 
 
 def assign_underside_vertex_mask(body, spines, frames):
-    """Stores a smooth underside peach-flesh mask in Color Attribute 'Col' matching t_16.5!"""
+    """Stores smooth underside peach-flesh mask 'Col' and beak-pit occlusion 'MouthAO' (18-17-46.mp4 00:16)."""
     mesh = body.data
     col = mesh.color_attributes.new(name="Col", type='FLOAT_COLOR', domain='POINT')
+    mao = mesh.color_attributes.new(name="MouthAO", type='FLOAT_COLOR', domain='POINT')
     # Sample arm underside centers for smooth exact blending across all arms + central oral star!
     arm_pts = []
     for ai, arm in enumerate(ARM_DEFS):
@@ -594,8 +678,12 @@ def assign_underside_vertex_mask(body, spines, frames):
     for vi, v in enumerate(mesh.vertices):
         co = v.co
         no = v.normal
-        # Strictly restrict pale peach flesh to the ventral arm undersides & oral mouth star (co.z < 1.15)!
-        if co.z > 1.15:
+        # Recessed beak/mouth dimple darkening right at BeakCut (0.0, -0.05, -0.68)
+        mouth_d = math.hypot(co.x, co.y + 0.05)
+        pit = 1.0 - 0.78 * smoothstep(0.55, 0.14, mouth_d) * smoothstep(-0.15, -0.68, co.z)
+        mao.data[vi].color = (pit, pit, pit, 1.0)
+        # Keep peach underside strictly on ventral arm strips & oral star (co.z < 1.05)
+        if co.z > 1.05:
             col.data[vi].color = (0.0, 0.0, 0.0, 1.0)
             continue
         best = 0.0
@@ -609,9 +697,9 @@ def assign_underside_vertex_mask(body, spines, frames):
             if m > best:
                 best = m
         oral_d = math.hypot(co.x, co.y)
-        oral = smoothstep(2.6, 0.6, oral_d) * smoothstep(0.18, -0.45, no.z) * smoothstep(0.55, -0.25, co.z)
-        height_guard = smoothstep(1.15, 0.25, co.z)
-        under = max(best * smoothstep(0.32, -0.20, no.z), oral) * height_guard
+        oral = smoothstep(4.4, 0.8, oral_d) * smoothstep(0.28, -0.25, no.z) * smoothstep(0.60, -0.25, co.z)
+        height_guard = smoothstep(1.05, 0.15, co.z)
+        under = max(best * smoothstep(0.36, -0.18, no.z), oral) * height_guard
         col.data[vi].color = (under, under, under, 1.0)
 
 
@@ -637,105 +725,124 @@ def build_body_material_and_bake(body):
     bsdf.inputs["Specular IOR Level"].default_value = 0.48
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
-    # 3D Object-space Voronoi F2-F1 dark-rust vein cracks matching t_10.5 & t_13.5!
+    # Organic mottled reddish-chestnut & golden-sand octopus skin matching Normal_movement (00:02) — NO hard Voronoi lava tiles!
     tex_coord = nt.nodes.new("ShaderNodeTexCoord")
-    warp_noise = nt.nodes.new("ShaderNodeTexNoise")
-    warp_noise.inputs["Scale"].default_value = 1.65
-    warp_noise.inputs["Detail"].default_value = 4.0
-    nt.links.new(tex_coord.outputs["Object"], warp_noise.inputs["Vector"])
-
-    vec_mix = nt.nodes.new("ShaderNodeMix")
-    vec_mix.data_type = 'VECTOR'
-    vec_mix.inputs["Factor"].default_value = 0.16
-    nt.links.new(tex_coord.outputs["Object"], vec_mix.inputs[4])
-    nt.links.new(warp_noise.outputs["Color"], vec_mix.inputs[5])
+    macro_noise = nt.nodes.new("ShaderNodeTexNoise")
+    macro_noise.inputs["Scale"].default_value = 1.15
+    macro_noise.inputs["Detail"].default_value = 6.0
+    macro_noise.inputs["Roughness"].default_value = 0.62
+    nt.links.new(tex_coord.outputs["Object"], macro_noise.inputs["Vector"])
 
     vor1 = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor1.feature = 'DISTANCE_TO_EDGE'
-    vor1.inputs["Scale"].default_value = 1.25
-    nt.links.new(vec_mix.outputs[1], vor1.inputs["Vector"])
+    vor1.feature = 'F1'
+    vor1.inputs["Scale"].default_value = 3.2
+    nt.links.new(tex_coord.outputs["Object"], vor1.inputs["Vector"])
 
-    vor2 = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor2.feature = 'DISTANCE_TO_EDGE'
-    vor2.inputs["Scale"].default_value = 2.65
-    nt.links.new(vec_mix.outputs[1], vor2.inputs["Vector"])
+    vor2 = nt.nodes.new("ShaderNodeTexNoise")
+    vor2.inputs["Scale"].default_value = 6.5
+    vor2.inputs["Detail"].default_value = 6.0
+    vor2.inputs["Roughness"].default_value = 0.58
+    nt.links.new(tex_coord.outputs["Object"], vor2.inputs["Vector"])
 
     fine_noise = nt.nodes.new("ShaderNodeTexNoise")
-    fine_noise.inputs["Scale"].default_value = 8.5
-    fine_noise.inputs["Detail"].default_value = 5.0
+    fine_noise.inputs["Scale"].default_value = 14.0
+    fine_noise.inputs["Detail"].default_value = 6.0
     nt.links.new(tex_coord.outputs["Object"], fine_noise.inputs["Vector"])
 
     crack_ramp1 = nt.nodes.new("ShaderNodeValToRGB")
-    crack_ramp1.color_ramp.elements[0].position = 0.0
-    crack_ramp1.color_ramp.elements[0].color = (0.38, 0.072, 0.008, 1.0)  # organic dark-rust vein furrow
-    crack_ramp1.color_ramp.elements[1].position = 0.14
-    crack_ramp1.color_ramp.elements[1].color = (0.94, 0.275, 0.020, 1.0)  # vivid burnt-orange skin!
-    nt.links.new(vor1.outputs["Distance"], crack_ramp1.inputs["Fac"])
+    crack_ramp1.color_ramp.elements[0].position = 0.28
+    crack_ramp1.color_ramp.elements[0].color = (0.20, 0.042, 0.014, 1.0)  # deep rich russet-mahogany shadows
+    crack_ramp1.color_ramp.elements[1].position = 0.72
+    crack_ramp1.color_ramp.elements[1].color = (0.62, 0.155, 0.042, 1.0)  # saturated terracotta-amber octopus flesh
+    nt.links.new(macro_noise.outputs["Fac"], crack_ramp1.inputs["Fac"])
 
     crack_ramp2 = nt.nodes.new("ShaderNodeValToRGB")
-    crack_ramp2.color_ramp.elements[0].position = 0.0
-    crack_ramp2.color_ramp.elements[0].color = (0.64, 0.145, 0.012, 1.0)
-    crack_ramp2.color_ramp.elements[1].position = 0.12
-    crack_ramp2.color_ramp.elements[1].color = (1.00, 0.36, 0.035, 1.0)   # warm tangerine crest
-    nt.links.new(vor2.outputs["Distance"], crack_ramp2.inputs["Fac"])
+    crack_ramp2.color_ramp.elements[0].position = 0.26
+    crack_ramp2.color_ramp.elements[0].color = (0.48, 0.118, 0.032, 1.0)
+    crack_ramp2.color_ramp.elements[1].position = 0.78
+    crack_ramp2.color_ramp.elements[1].color = (0.94, 0.50, 0.24, 1.0)    # warm copper-cream speckled mottling (00:02!)
+    nt.links.new(vor2.outputs["Fac"], crack_ramp2.inputs["Fac"])
 
     dorsal_mix = nt.nodes.new("ShaderNodeMix")
     dorsal_mix.data_type = 'RGBA'
-    dorsal_mix.blend_type = 'MULTIPLY'
-    dorsal_mix.inputs["Factor"].default_value = 0.36
+    dorsal_mix.blend_type = 'MIX'
+    dorsal_mix.inputs["Factor"].default_value = 0.42
     nt.links.new(crack_ramp1.outputs["Color"], dorsal_mix.inputs[6])
     nt.links.new(crack_ramp2.outputs["Color"], dorsal_mix.inputs[7])
 
-    # Soft blotchy variation across mantle & arms
+    # Delicate pale-ivory mantle mottling & organic skin papillae texture
+    speck_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    speck_ramp.color_ramp.elements[0].position = 0.08
+    speck_ramp.color_ramp.elements[0].color = (0.98, 0.84, 0.72, 1.0)
+    speck_ramp.color_ramp.elements[1].position = 0.42
+    speck_ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+    nt.links.new(vor1.outputs["Distance"], speck_ramp.inputs["Fac"])
+
     mottle_ramp = nt.nodes.new("ShaderNodeValToRGB")
     mottle_ramp.color_ramp.elements[0].position = 0.28
-    mottle_ramp.color_ramp.elements[0].color = (0.76, 0.72, 0.68, 1.0)
-    mottle_ramp.color_ramp.elements[1].position = 0.74
-    mottle_ramp.color_ramp.elements[1].color = (1.12, 1.05, 0.96, 1.0)
+    mottle_ramp.color_ramp.elements[0].color = (0.72, 0.64, 0.58, 1.0)
+    mottle_ramp.color_ramp.elements[1].position = 0.76
+    mottle_ramp.color_ramp.elements[1].color = (1.16, 1.08, 0.98, 1.0)
     nt.links.new(fine_noise.outputs["Fac"], mottle_ramp.inputs["Fac"])
 
     dorsal_fin = nt.nodes.new("ShaderNodeMix")
     dorsal_fin.data_type = 'RGBA'
     dorsal_fin.blend_type = 'MULTIPLY'
-    dorsal_fin.inputs["Factor"].default_value = 0.65
+    dorsal_fin.inputs["Factor"].default_value = 0.72
     nt.links.new(dorsal_mix.outputs[2], dorsal_fin.inputs[6])
     nt.links.new(mottle_ramp.outputs["Color"], dorsal_fin.inputs[7])
+
+    dorsal_spec = nt.nodes.new("ShaderNodeMix")
+    dorsal_spec.data_type = 'RGBA'
+    dorsal_spec.blend_type = 'SCREEN'
+    dorsal_spec.inputs["Factor"].default_value = 0.16
+    nt.links.new(dorsal_fin.outputs[2], dorsal_spec.inputs[6])
+    nt.links.new(speck_ramp.outputs["Color"], dorsal_spec.inputs[7])
 
     # Blend seamlessly into soft fleshy peach-tan underside using vertex color mask 'Col'!
     vcol = nt.nodes.new("ShaderNodeVertexColor")
     vcol.layer_name = "Col"
 
     under_col = nt.nodes.new("ShaderNodeValToRGB")
-    under_col.color_ramp.elements[0].position = 0.25
-    under_col.color_ramp.elements[0].color = (0.68, 0.34, 0.22, 1.0)
+    under_col.color_ramp.elements[0].position = 0.22
+    under_col.color_ramp.elements[0].color = (0.74, 0.42, 0.26, 1.0)
     under_col.color_ramp.elements[1].position = 0.78
-    under_col.color_ramp.elements[1].color = (0.86, 0.56, 0.42, 1.0)
+    under_col.color_ramp.elements[1].color = (0.92, 0.64, 0.44, 1.0)
     nt.links.new(fine_noise.outputs["Fac"], under_col.inputs["Fac"])
 
     skin_mix = nt.nodes.new("ShaderNodeMix")
     skin_mix.data_type = 'RGBA'
     nt.links.new(vcol.outputs["Color"], skin_mix.inputs["Factor"])
-    nt.links.new(dorsal_fin.outputs[2], skin_mix.inputs[6])
+    nt.links.new(dorsal_spec.outputs[2], skin_mix.inputs[6])
     nt.links.new(under_col.outputs["Color"], skin_mix.inputs[7])
 
-    nt.links.new(skin_mix.outputs[2], bsdf.inputs["Base Color"])
+    mao_col = nt.nodes.new("ShaderNodeVertexColor")
+    mao_col.layer_name = "MouthAO"
+    ao_mul = nt.nodes.new("ShaderNodeMix")
+    ao_mul.data_type = 'RGBA'
+    ao_mul.blend_type = 'MULTIPLY'
+    ao_mul.inputs["Factor"].default_value = 1.0
+    nt.links.new(skin_mix.outputs[2], ao_mul.inputs[6])
+    nt.links.new(mao_col.outputs["Color"], ao_mul.inputs[7])
+
+    nt.links.new(ao_mul.outputs[2], bsdf.inputs["Base Color"])
 
     # Tactile Voronoi crack + papillae bump!
     bump_comb = nt.nodes.new("ShaderNodeMath")
     bump_comb.operation = 'MULTIPLY_ADD'
-    bump_comb.inputs[1].default_value = 0.72
+    bump_comb.inputs[1].default_value = 0.45
     nt.links.new(vor1.outputs["Distance"], bump_comb.inputs[0])
-    nt.links.new(vor2.outputs["Distance"], bump_comb.inputs[2])
+    nt.links.new(vor2.outputs["Fac"], bump_comb.inputs[2])
 
     bump_comb2 = nt.nodes.new("ShaderNodeMath")
     bump_comb2.operation = 'MULTIPLY_ADD'
-    bump_comb2.inputs[1].default_value = 0.28
+    bump_comb2.inputs[1].default_value = 0.25
     nt.links.new(fine_noise.outputs["Fac"], bump_comb2.inputs[0])
     nt.links.new(bump_comb.outputs["Value"], bump_comb2.inputs[2])
 
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.46
-    bump.inputs["Distance"].default_value = 0.12
+    bump.inputs["Strength"].default_value = 0.42
+    bump.inputs["Distance"].default_value = 0.09
     nt.links.new(bump_comb2.outputs["Value"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
@@ -757,9 +864,9 @@ def build_body_material_and_bake(body):
     bake_tex.select = True
     nt.nodes.active = bake_tex
 
-    # 1) Emit-bake exact unlit Base Color
+    # 1) Emit-bake exact unlit Base Color (including ventral peach star + MouthAO beak pit!)
     emit = nt.nodes.new("ShaderNodeEmission")
-    nt.links.new(skin_mix.outputs[2], emit.inputs["Color"])
+    nt.links.new(ao_mul.outputs[2], emit.inputs["Color"])
     nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
     bake_tex.image = col_img
     bpy.ops.object.bake(type='EMIT')
@@ -902,8 +1009,8 @@ def build_rig_and_weights(body, eyes, suckers, sucker_meta, spines):
 
     eb = arm_data.edit_bones
     root_bone = eb.new("Root")
-    root_bone.head = Vector((0.0, 0.35, 0.40))
-    root_bone.tail = Vector((0.0, 0.35, 2.20))
+    root_bone.head = Vector((0.0, 0.25, 0.40))
+    root_bone.tail = Vector((0.0, 1.05, 4.20))
 
     n_bones = len(BONE_STOPS) - 1
     arm_bone_names = []
@@ -937,47 +1044,76 @@ def build_rig_and_weights(body, eyes, suckers, sucker_meta, spines):
     vg_eye = eyes.vertex_groups.new(name="Root")
     vg_eye.add(list(range(len(eyes.data.vertices))), 1.0, 'REPLACE')
 
-    # 2) Suckers: exact creation-time (arm_idx, s) guarantees ZERO cross-coil distortion!
+    # 2) Suckers: exact creation-time (arm_idx, s, pt) guarantees ZERO cross-coil distortion AND
+    #    uses the IDENTICAL oral_r collar_blend + s_blend formula as the body skin directly underneath
+    #    so inner cups NEVER detach or slice through stretched flesh when an arm whips overhead!
     s_vgs = {name: suckers.vertex_groups.new(name=name) for name in (["Root"] + arm_bone_names)}
-    for vi, (ai, sv) in enumerate(sucker_meta):
+    for vi, (ai, sv, pt) in enumerate(sucker_meta):
+        oral_r = math.hypot(pt.x, pt.y)
+        collar_blend = smoothstep(0.85, 2.45, oral_r)
+        s_blend = smoothstep(0.05, 0.22, sv)
+        arm_blend_s = collar_blend * s_blend
+        root_ws = 1.0 - arm_blend_s
         arm_w = gaussian_arm_chain_weights(ai, sv, n_bones)
+        if root_ws > 0.008:
+            arm_w = arm_w[:3]
+            s_vgs["Root"].add([vi], root_ws, 'REPLACE')
         wsum = sum(w for w, _n in arm_w) or 1.0
         for w, bname in arm_w:
-            nw = w / wsum
+            nw = (w / wsum) * arm_blend_s
             if nw > 0.004:
                 s_vgs[bname].add([vi], nw, 'REPLACE')
 
     # 3) Body: pre-sample dense spine curves with (arm_idx, s, radius) so every vertex binds cleanly
-    #    to its winning arm's local Gaussian chain (plus smooth Root anchor on oral hub & head!).
+    #    to its winning arm's local Gaussian chain (wide gentle blend prevents sharp robotic elbow kinks!).
     spine_samples = []
     for ai, (arm, sp) in enumerate(zip(ARM_DEFS, spines)):
         n = len(sp)
         for i in range(0, n, 2):
             sv = i / (n - 1)
-            spine_samples.append((ai, sv, sp[i], max(0.18, arm_radius_at(arm, sv))))
+            spine_samples.append((ai, sv, sp[i], max(0.14, arm_radius_at(arm, sv))))
 
     b_vgs = {name: body.vertex_groups.new(name=name) for name in (["Root"] + arm_bone_names)}
     for vi, v in enumerate(body.data.vertices):
         co = v.co
         oral_r = math.hypot(co.x, co.y)
-        # Keep colossal head, brows, neck & bulbous mantle 100% rigid on Root (never capture rear arm tips at y > 8!).
-        if co.z > 1.35 or (abs(co.x) < 3.8 and 1.15 < co.y < 6.4 and co.z > 0.35):
+        # Hard-lock upper head/mantle/eyes (>2.1m) and central oral hub (<0.85m) straight to Root
+        if co.z > 2.10 or oral_r < 0.85:
             b_vgs["Root"].add([vi], 1.0, 'REPLACE')
             continue
 
-        # Find nearest arm by radius-normalized distance (so tight thin tips never lose to thick stems!)
+        # Track BOTH nearest arm AND 2nd-nearest arm so thin scalloped arches between adjacent arms
+        # remain anchored to Root instead of stretching like glue when one arm lifts!
         best_score = 1e9
-        best_ai = 0
+        second_score = 1e9
+        best_ai = -1
         best_s = 0.0
         for ai, sv, pt, rad in spine_samples:
             d = (co - pt).length
             score = d / (rad + 0.14)
             if score < best_score:
+                if ai != best_ai:
+                    second_score = best_score
                 best_score = score
                 best_ai = ai
                 best_s = sv
+            elif ai != best_ai and score < second_score:
+                second_score = score
 
-        arm_blend = smoothstep(0.65, 2.25, oral_r) * max(smoothstep(1.35, 0.35, co.z), smoothstep(5.5, 7.0, oral_r))
+        # Protect coiled upper tips (like MFR curling up to Z=1.55m beside the mantle!) from being
+        # nailed rigidly to Root while the rest of the arm swings or slams overhead!
+        is_outer_arm = best_s > 0.24 and best_score < 1.55
+        in_mantle_belly = abs(co.x) < 2.45 and 1.1 < co.y < 6.65 and co.z > 0.72
+        if (co.z > 1.05 or in_mantle_belly) and not is_outer_arm:
+            b_vgs["Root"].add([vi], 1.0, 'REPLACE')
+            continue
+
+        ratio = best_score / max(1e-4, second_score)
+        cleft_guard = smoothstep(0.86, 0.56, ratio) if oral_r < 3.4 else 1.0
+        collar_blend = smoothstep(0.85, 2.45, oral_r)
+        s_blend = smoothstep(0.05, 0.22, best_s)
+        z_fade = 1.0 if is_outer_arm else smoothstep(1.05, 0.10, co.z)
+        arm_blend = collar_blend * s_blend * z_fade * cleft_guard
         root_w = 1.0 - arm_blend
 
         top = gaussian_arm_chain_weights(best_ai, best_s, n_bones)

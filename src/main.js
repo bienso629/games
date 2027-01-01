@@ -14,7 +14,7 @@ import { OceanSystem } from './ocean/OceanSystem.js';
 import { SkySystem } from './sky/SkySystem.js';
 import { createCoastalTerrain, sampleCoastHeight } from './scene/terrain.js';
 import { createIslandVegetation } from './scene/vegetation.js';
-import { createMinimap } from './scene/minimap.js';
+import { createMinimap, resolveMinimapFocus } from './scene/minimap.js';
 import { computeUnderwaterFogColor, computeUnderwaterFogDensity, createUnderwaterReef } from './scene/underwaterReef.js';
 import { createPlayerCharacter } from './scene/character.js';
 import { createCharacterViewer } from './scene/characterViewer.js';
@@ -418,18 +418,16 @@ async function bootstrap() {
                 coastRocks.enabled = true;
             }
             vegetation.update(simDt);
-            const focusX = controller.mode === 'follow' ? player.state.x : camP.x;
-            const focusY = controller.mode === 'follow' ? player.state.y : camP.y;
-            const focusZ = controller.mode === 'follow' ? player.state.z : camP.z;
+            const focus = resolveMinimapFocus(controller.mode, player, jetski, camP);
             const [kX, kZ] = kraken.currentPosition;
             minimap.update({
-                x: focusX,
-                y: focusY,
-                z: focusZ,
+                x: focus.x,
+                y: focus.y,
+                z: focus.z,
                 fwdX: camFwd.x,
                 fwdZ: camFwd.z,
-                jetskiX: jetski.state.x,
-                jetskiZ: jetski.state.z,
+                jetskiX: player.isRiding ? null : jetski.state.x,
+                jetskiZ: player.isRiding ? null : jetski.state.z,
                 krakenX: kX,
                 krakenZ: kZ,
                 krakenDiveT: kraken.diveBlend,

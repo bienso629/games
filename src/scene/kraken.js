@@ -46,113 +46,113 @@ export const ARM_SPECS = [
     {
         name: 'FR',
         index: 0,
-        dir: [0.5984, 0.0, 0.8012],
+        dir: [0.4063, 0, 0.9137],
         samples: [
-            { s: 0.0, x: 0.45, y: 0.4, z: 0.45, r: 1.474 },
-            { s: 0.168, x: 1.8, y: -0.404, z: 2.103, r: 1.063 },
-            { s: 0.336, x: 3.455, y: -0.93, z: 4.474, r: 0.758 },
-            { s: 0.505, x: 4.377, y: -2.355, z: 6.257, r: 0.524 },
-            { s: 0.673, x: 4.047, y: -4.273, z: 7.63, r: 0.336 },
-            { s: 0.841, x: 4.604, y: -3.582, z: 8.599, r: 0.182 },
-            { s: 1.0, x: 4.445, y: -3.552, z: 8.054, r: 0.08 }
+            { s: 0, x: 0.55, y: 0, z: 0.78, r: 0.905 },
+            { s: 0.168, x: 1.638, y: -1.249, z: 2.629, r: 0.714 },
+            { s: 0.336, x: 2.258, y: -3.016, z: 4.335, r: 0.548 },
+            { s: 0.505, x: 1.788, y: -3.609, z: 4.093, r: 0.404 },
+            { s: 0.673, x: 1.094, y: -2.845, z: 1.834, r: 0.277 },
+            { s: 0.841, x: 0.547, y: -2.894, z: -0.079, r: 0.169 },
+            { s: 1, x: 0.176, y: -3.607, z: -1.081, r: 0.043 }
         ]
     },
     {
         name: 'FL',
         index: 1,
-        dir: [-0.5143, 0.0, 0.8576],
+        dir: [-0.3009, 0, 0.9537],
         samples: [
-            { s: 0.0, x: -0.45, y: 0.4, z: 0.45, r: 1.501 },
-            { s: 0.168, x: -1.685, y: -0.548, z: 2.264, r: 1.081 },
-            { s: 0.336, x: -3.051, y: -1.769, z: 4.668, r: 0.771 },
-            { s: 0.505, x: -3.295, y: -3.712, z: 6.25, r: 0.533 },
-            { s: 0.673, x: -2.045, y: -5.776, z: 6.838, r: 0.341 },
-            { s: 0.841, x: -1.119, y: -5.44, z: 5.839, r: 0.184 },
-            { s: 1.0, x: -1.621, y: -5.285, z: 6.122, r: 0.08 }
+            { s: 0, x: -0.55, y: 0, z: 0.78, r: 0.905 },
+            { s: 0.168, x: -1.168, y: -0.676, z: 2.69, r: 0.713 },
+            { s: 0.336, x: -1.897, y: -1.711, z: 4.971, r: 0.546 },
+            { s: 0.505, x: -2.383, y: -2.551, z: 7.272, r: 0.401 },
+            { s: 0.673, x: -2.322, y: -2.541, z: 9.088, r: 0.274 },
+            { s: 0.841, x: -1.971, y: -1.745, z: 10.693, r: 0.165 },
+            { s: 1, x: -2.061, y: -1.257, z: 9.859, r: 0.041 }
         ]
     },
     {
         name: 'MFR',
         index: 2,
-        dir: [0.917, 0.0, 0.3988],
+        dir: [0.6162, 0, -0.7876],
         samples: [
-            { s: 0.0, x: 0.68, y: 0.42, z: 0.1, r: 1.528 },
-            { s: 0.168, x: 2.688, y: -0.327, z: 0.963, r: 1.1 },
-            { s: 0.336, x: 5.49, y: -1.31, z: 2.252, r: 0.784 },
-            { s: 0.505, x: 7.901, y: -2.927, z: 2.727, r: 0.541 },
-            { s: 0.673, x: 9.838, y: -4.597, z: 2.304, r: 0.346 },
-            { s: 0.841, x: 10.803, y: -3.395, z: 2.543, r: 0.186 },
-            { s: 1.0, x: 10.169, y: -3.553, z: 2.517, r: 0.08 }
+            { s: 0, x: 0.76, y: -0.22, z: 0.1, r: 1.021 },
+            { s: 0.168, x: 3.226, y: -0.352, z: -1.739, r: 0.806 },
+            { s: 0.336, x: 4.354, y: -0.357, z: -4.133, r: 0.618 },
+            { s: 0.505, x: 4.481, y: -0.417, z: -6.017, r: 0.455 },
+            { s: 0.673, x: 4.046, y: 0.168, z: -6.991, r: 0.313 },
+            { s: 0.841, x: 3.738, y: 1.363, z: -7.067, r: 0.191 },
+            { s: 1, x: 4.113, y: 0.691, z: -6.318, r: 0.049 }
         ]
     },
     {
         name: 'MFL',
         index: 3,
-        dir: [-0.949, 0.0, 0.3154],
+        dir: [-0.6775, 0, 0.7355],
         samples: [
-            { s: 0.0, x: -0.68, y: 0.42, z: 0.1, r: 1.541 },
-            { s: 0.168, x: -2.806, y: -0.209, z: 0.894, r: 1.11 },
-            { s: 0.336, x: -5.838, y: -0.997, z: 1.896, r: 0.791 },
-            { s: 0.505, x: -8.391, y: -2.627, z: 2.121, r: 0.546 },
-            { s: 0.673, x: -10.284, y: -4.371, z: 1.503, r: 0.349 },
-            { s: 0.841, x: -11.296, y: -3.102, z: 1.801, r: 0.187 },
-            { s: 1.0, x: -10.643, y: -3.318, z: 1.773, r: 0.08 }
+            { s: 0, x: -0.76, y: -0.05, z: 0.15, r: 0.882 },
+            { s: 0.168, x: -3.088, y: -0.637, z: 2.232, r: 0.696 },
+            { s: 0.336, x: -4.805, y: -1.64, z: 4.443, r: 0.534 },
+            { s: 0.505, x: -5.748, y: -2.04, z: 5.936, r: 0.393 },
+            { s: 0.673, x: -6.136, y: -1.431, z: 6.473, r: 0.27 },
+            { s: 0.841, x: -6.414, y: -0.217, z: 6.435, r: 0.165 },
+            { s: 1, x: -6.079, y: -0.978, z: 5.987, r: 0.042 }
         ]
     },
     {
         name: 'MBR',
         index: 4,
-        dir: [0.8274, 0.0, -0.5616],
+        dir: [0.3251, 0, -0.9457],
         samples: [
-            { s: 0.0, x: 0.65, y: 0.45, z: -0.48, r: 1.447 },
-            { s: 0.168, x: 2.449, y: -0.579, z: -1.688, r: 1.044 },
-            { s: 0.336, x: 4.658, y: -2.176, z: -3.218, r: 0.745 },
-            { s: 0.505, x: 6.532, y: -3.71, z: -4.256, r: 0.515 },
-            { s: 0.673, x: 8.402, y: -4.757, z: -4.895, r: 0.331 },
-            { s: 0.841, x: 9.04, y: -3.484, z: -5.204, r: 0.18 },
-            { s: 1.0, x: 8.502, y: -3.695, z: -4.987, r: 0.08 }
+            { s: 0, x: 0.72, y: -0.12, z: -0.42, r: 0.858 },
+            { s: 0.168, x: 1.372, y: -0.636, z: -1.949, r: 0.678 },
+            { s: 0.336, x: 1.926, y: -1.188, z: -3.791, r: 0.519 },
+            { s: 0.505, x: 2.197, y: -1.796, z: -5.332, r: 0.382 },
+            { s: 0.673, x: 2.081, y: -2.454, z: -5.952, r: 0.262 },
+            { s: 0.841, x: 1.691, y: -3.105, z: -5.309, r: 0.159 },
+            { s: 1, x: 1.161, y: -4.098, z: -4.847, r: 0.04 }
         ]
     },
     {
         name: 'MBL',
         index: 5,
-        dir: [-0.829, 0.0, -0.5593],
+        dir: [-0.9531, 0, 0.3027],
         samples: [
-            { s: 0.0, x: -0.65, y: 0.45, z: -0.48, r: 1.447 },
-            { s: 0.168, x: -2.567, y: -0.461, z: -1.799, r: 1.044 },
-            { s: 0.336, x: -5.001, y: -1.866, z: -3.439, r: 0.745 },
-            { s: 0.505, x: -7.097, y: -3.36, z: -4.588, r: 0.515 },
-            { s: 0.673, x: -9.188, y: -4.098, z: -5.34, r: 0.331 },
-            { s: 0.841, x: -9.612, y: -2.672, z: -5.552, r: 0.18 },
-            { s: 1.0, x: -9.117, y: -3.011, z: -5.35, r: 0.08 }
+            { s: 0, x: -0.72, y: -0.12, z: -0.42, r: 0.835 },
+            { s: 0.168, x: -2.028, y: -1.121, z: -0.576, r: 0.659 },
+            { s: 0.336, x: -2.713, y: -2.232, z: 0.024, r: 0.506 },
+            { s: 0.505, x: -2.417, y: -2.841, z: 1.107, r: 0.372 },
+            { s: 0.673, x: -1.666, y: -2.724, z: 1.919, r: 0.255 },
+            { s: 0.841, x: -0.707, y: -2.141, z: 2.474, r: 0.155 },
+            { s: 1, x: -0.563, y: -1.342, z: 1.656, r: 0.039 }
         ]
     },
     {
         name: 'BR',
         index: 6,
-        dir: [0.4432, 0.0, -0.8964],
+        dir: [0.1358, 0, -0.9907],
         samples: [
-            { s: 0.0, x: 0.45, y: 0.5, z: -0.8, r: 1.34 },
-            { s: 0.168, x: 1.585, y: -0.293, z: -3.113, r: 0.968 },
-            { s: 0.336, x: 3.12, y: -1.317, z: -6.131, r: 0.692 },
-            { s: 0.505, x: 4.131, y: -1.745, z: -8.791, r: 0.481 },
-            { s: 0.673, x: 4.536, y: -1.233, z: -10.866, r: 0.311 },
-            { s: 0.841, x: 4.421, y: 0.074, z: -10.647, r: 0.172 },
-            { s: 1.0, x: 4.38, y: -0.417, z: -10.349, r: 0.08 }
+            { s: 0, x: 0.54, y: -0.12, z: -0.8, r: 0.812 },
+            { s: 0.168, x: 0.529, y: -1.009, z: -1.45, r: 0.641 },
+            { s: 0.336, x: 0.724, y: -1.967, z: -2.367, r: 0.492 },
+            { s: 0.505, x: 0.917, y: -2.832, z: -3.236, r: 0.362 },
+            { s: 0.673, x: 0.929, y: -3.439, z: -3.451, r: 0.248 },
+            { s: 0.841, x: 0.711, y: -3.685, z: -2.309, r: 0.151 },
+            { s: 1, x: 0.569, y: -4.546, z: -1.426, r: 0.038 }
         ]
     },
     {
         name: 'BL',
         index: 7,
-        dir: [-0.4663, 0.0, -0.8846],
+        dir: [-0.2074, 0, -0.9783],
         samples: [
-            { s: 0.0, x: -0.45, y: 0.5, z: -0.8, r: 1.34 },
-            { s: 0.168, x: -1.696, y: -0.238, z: -3.218, r: 0.968 },
-            { s: 0.336, x: -3.341, y: -1.199, z: -6.229, r: 0.692 },
-            { s: 0.505, x: -4.463, y: -1.512, z: -8.916, r: 0.481 },
-            { s: 0.673, x: -4.969, y: -0.884, z: -11.059, r: 0.311 },
-            { s: 0.841, x: -4.81, y: 0.412, z: -10.757, r: 0.172 },
-            { s: 1.0, x: -4.776, y: -0.11, z: -10.51, r: 0.08 }
+            { s: 0, x: -0.54, y: -0.12, z: -0.8, r: 0.812 },
+            { s: 0.168, x: -0.664, y: -0.943, z: -1.469, r: 0.641 },
+            { s: 0.336, x: -0.876, y: -1.906, z: -2.384, r: 0.492 },
+            { s: 0.505, x: -0.942, y: -2.784, z: -3.194, r: 0.362 },
+            { s: 0.673, x: -0.793, y: -3.37, z: -3.344, r: 0.248 },
+            { s: 0.841, x: -0.526, y: -3.625, z: -2.478, r: 0.151 },
+            { s: 1, x: -0.17, y: -3.14, z: -1.426, r: 0.038 }
         ]
     }
 ];
@@ -252,7 +252,7 @@ export function evalSlamJointDeg(elapsed, jointIdx, nJoints = BONES_PER_ARM) {
     // 3 smooth C2 anatomical zones along the 14-bone chain:
     //   baseW lifts the giant arm high above the head while leaning clear of the skull
     //   archW & coilW drive one fluid overhead arch and uncoiling rainbow whip down into the sea
-    const rootEase = 0.56 + 0.44 * smootherstep(0.0, 0.16, f);
+    const rootEase = 0.38 + 0.62 * smootherstep(0.0, 0.20, f);
     const baseW = smootherstep(0.54, 0.04, f) * rootEase;
     const archW = Math.exp(-Math.pow((f - 0.46) / 0.24, 2.0));
     const coilW = smootherstep(0.42, 0.90, f);
@@ -272,14 +272,14 @@ export function evalSlamJointDeg(elapsed, jointIdx, nJoints = BONES_PER_ARM) {
 // Independent organic motion profiles per arm for normal underwater swimming/undulating
 // (desynchronized traveling S-waves + continuous curl/uncurl breathing inspired by Normal_movement_of_an_octopus).
 const ARM_IDLE_PROFILES = [
-    { p1: 0.00, p2: 1.30, pc: 0.40, sYaw: 0.88, sPit: 0.76, sCurl: 0.48, sTwi: 0.84, biasYaw:  1.0, curlAmp: 19.0, pitchBias: -1.0 },
-    { p1: 2.15, p2: 0.65, pc: 3.10, sYaw: 0.98, sPit: 0.84, sCurl: 0.43, sTwi: 0.94, biasYaw: -1.0, curlAmp: 20.0, pitchBias: -0.8 },
-    { p1: 1.42, p2: 4.10, pc: 1.85, sYaw: 0.82, sPit: 0.71, sCurl: 0.53, sTwi: 0.78, biasYaw:  1.0, curlAmp: 21.0, pitchBias: -0.8 },
-    { p1: 4.05, p2: 2.75, pc: 5.05, sYaw: 1.02, sPit: 0.80, sCurl: 0.46, sTwi: 0.98, biasYaw: -1.0, curlAmp: 21.0, pitchBias: -0.8 },
-    { p1: 2.95, p2: 5.20, pc: 0.95, sYaw: 0.86, sPit: 0.86, sCurl: 0.40, sTwi: 0.82, biasYaw:  1.0, curlAmp: 19.5, pitchBias: -1.0 },
-    { p1: 5.30, p2: 1.80, pc: 4.20, sYaw: 0.96, sPit: 0.74, sCurl: 0.50, sTwi: 0.92, biasYaw: -1.0, curlAmp: 20.0, pitchBias: -1.0 },
-    { p1: 0.85, p2: 3.45, pc: 2.40, sYaw: 0.78, sPit: 0.68, sCurl: 0.39, sTwi: 0.80, biasYaw:  1.0, curlAmp: 17.5, pitchBias: -4.2 },
-    { p1: 3.60, p2: 0.20, pc: 5.75, sYaw: 0.92, sPit: 0.82, sCurl: 0.44, sTwi: 0.88, biasYaw: -1.0, curlAmp: 17.5, pitchBias: -5.2 }
+    { p1: 0.00, p2: 1.30, pc: 0.40, sYaw: 0.88, sPit: 0.76, sCurl: 0.48, sTwi: 0.84, biasYaw:  1.0, curlAmp: 16.5, pitchBias: -0.8 },
+    { p1: 2.15, p2: 0.65, pc: 3.10, sYaw: 0.98, sPit: 0.84, sCurl: 0.43, sTwi: 0.94, biasYaw: -1.0, curlAmp: 17.5, pitchBias: -0.6 },
+    { p1: 1.42, p2: 4.10, pc: 1.85, sYaw: 0.82, sPit: 0.71, sCurl: 0.53, sTwi: 0.78, biasYaw:  1.0, curlAmp: 18.0, pitchBias: -0.6 },
+    { p1: 4.05, p2: 2.75, pc: 5.05, sYaw: 1.02, sPit: 0.80, sCurl: 0.46, sTwi: 0.98, biasYaw: -1.0, curlAmp: 18.0, pitchBias: -0.6 },
+    { p1: 2.95, p2: 5.20, pc: 0.95, sYaw: 0.86, sPit: 0.86, sCurl: 0.40, sTwi: 0.82, biasYaw:  1.0, curlAmp: 17.0, pitchBias: -0.8 },
+    { p1: 5.30, p2: 1.80, pc: 4.20, sYaw: 0.96, sPit: 0.74, sCurl: 0.50, sTwi: 0.92, biasYaw: -1.0, curlAmp: 17.5, pitchBias: -0.8 },
+    { p1: 0.85, p2: 3.45, pc: 2.40, sYaw: 0.78, sPit: 0.68, sCurl: 0.39, sTwi: 0.80, biasYaw:  1.0, curlAmp: 16.0, pitchBias: -3.2 },
+    { p1: 3.60, p2: 0.20, pc: 5.75, sYaw: 0.92, sPit: 0.82, sCurl: 0.44, sTwi: 0.88, biasYaw: -1.0, curlAmp: 16.0, pitchBias: -4.0 }
 ];
 
 /**
@@ -289,15 +289,31 @@ const ARM_IDLE_PROFILES = [
  * - Continuous slow tip curl <-> uncurl cycle (tight spiral <-> open sweeping whip)
  * - Subtle flesh roll/twist so suckers turn in and out of view without jitter
  */
+/**
+ * Subtle ~4s volume-conserving mantle breathing & glide pulse inspired by
+ * Normal_movement_of_an_octopus_cd62ddad.mp4 — shared by kraken.js and characterViewer.js.
+ */
+export function evalOctopusBreathPose(time) {
+    const swell = Math.sin(time * 1.56) * 0.78 + Math.cos(time * 0.78) * 0.22;
+    return {
+        swell,
+        scaleXZ: 1.0 + swell * 0.036,
+        scaleY: 1.0 - swell * 0.022,
+        heaveNorm: Math.sin(time * 1.56 - 0.55) * 0.032,
+        pitchDeg: Math.sin(time * 1.56 - 0.35) * 2.1,
+        rollDeg: Math.cos(time * 0.78) * 1.4
+    };
+}
+
 export function evalIdleArmJoint(armIdx, jointIdx, nJoints, time) {
     const pr = ARM_IDLE_PROFILES[armIdx % ARM_IDLE_PROFILES.length];
     const f = nJoints > 1 ? jointIdx / (nJoints - 1) : 0.0;
-    const rootEase = 0.24 + 0.76 * smootherstep(0.0, 0.24, f);
+    const rootEase = 0.14 + 0.86 * smootherstep(0.0, 0.28, f);
     const midBell = Math.exp(-Math.pow((f - 0.50) / 0.32, 2.0));
     const tipEnv = smootherstep(0.32, 0.84, f);
     const flowEnv = (0.30 + 0.70 * Math.pow(f, 0.76)) * rootEase;
 
-    const yawWave1 = Math.sin(time * pr.sYaw - f * 4.0 + pr.p1) * 9.8;
+    const yawWave1 = Math.sin(time * pr.sYaw - f * 4.0 + pr.p1) * 7.8;
     const yawWave2 = Math.sin(time * (pr.sYaw * 1.38) - f * 5.6 + pr.p2) * 2.6;
     const yawDrift = Math.sin(time * (pr.sCurl * 0.62) + pr.pc) * 3.8 * pr.biasYaw * midBell;
     const yawDeg = (yawWave1 + yawWave2) * flowEnv + yawDrift;
@@ -871,21 +887,21 @@ export function createKraken(app, options = {}) {
                         eyeMat = mat;
                     } else if (mName.includes('sucker')) {
                         mat.diffuseVertexColor = true;
-                        mat.gloss = 0.62;
-                        mat.specular = new Color(0.45, 0.38, 0.34);
-                        mat.emissive = new Color(0.08, 0.04, 0.03);
-                        mat.emissiveIntensity = 0.12;
+                        mat.gloss = 0.42;
+                        mat.specular = new Color(0.38, 0.24, 0.18);
+                        mat.emissive = new Color(0.09, 0.04, 0.02);
+                        mat.emissiveIntensity = 0.08;
                         mat.update();
                         suckerMat = mat;
                     } else {
-                        mat.diffuse = new Color(0.80, 0.62, 0.50);
-                        mat.gloss = 0.66;
-                        mat.bumpiness = 1.35;
+                        mat.diffuse = new Color(0.94, 0.84, 0.76);
+                        mat.gloss = 0.36;
+                        mat.bumpiness = 0.85;
                         mat.useMetalness = true;
-                        mat.metalness = 0.05;
+                        mat.metalness = 0.04;
                         if (mat.diffuseMap) mat.emissiveMap = mat.diffuseMap;
-                        mat.emissive = new Color(0.90, 0.65, 0.48);
-                        mat.emissiveIntensity = 0.04;
+                        mat.emissive = new Color(0.96, 0.72, 0.54);
+                        mat.emissiveIntensity = 0.03;
                         mat.update();
                         skinMat = mat;
                     }
@@ -1025,12 +1041,12 @@ export function createKraken(app, options = {}) {
             // Dive phase plunges cleanly underwater (yOffset ~ -29.2m) so the entire octopus swims below sea level!
             activeY = -30.0 + riseT * (29.4 + swim.yOffset) + heave * riseT * (0.45 + 0.55 * surfaceFactor);
 
-            const breath = Math.sin(time * 1.45) * 0.55 + Math.sin(time * 2.75) * 0.16;
-            const sx = KRAKEN_SCALE * (1.0 + breath * 0.028);
-            const syS = KRAKEN_SCALE * (1.0 + Math.cos(time * 1.45) * 0.022);
+            const breath = evalOctopusBreathPose(time);
+            const sx = KRAKEN_SCALE * breath.scaleXZ;
+            const syS = KRAKEN_SCALE * breath.scaleY;
 
-            modelPivot.setLocalPosition(curX, activeY, curZ);
-            modelPivot.setLocalEulerAngles(swim.pitchDeg, swim.yawDeg, swim.rollDeg);
+            modelPivot.setLocalPosition(curX, activeY + breath.heaveNorm * KRAKEN_SCALE * 2.2 * riseT, curZ);
+            modelPivot.setLocalEulerAngles(swim.pitchDeg + breath.pitchDeg * riseT, swim.yawDeg, swim.rollDeg + breath.rollDeg * riseT);
             modelPivot.setLocalScale(sx, syS, sx);
 
             // Advance periodic enraged slam slots only while near the ocean surface
