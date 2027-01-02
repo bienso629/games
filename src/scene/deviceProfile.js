@@ -20,30 +20,15 @@ export function createPerformanceProfile({
     devicePixelRatio = (typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1)
 } = {}) {
     const isMobile = isTouchTabletOrMobile(nav);
-    if (isMobile) {
-        return {
-            isMobile: true,
-            label: 'Mobile/iPad',
-            fftSize: 128,
-            maxPixelRatio: 1.0,
-            msaaSamples: 1,
-            bloomEnabled: false,
-            antialias: false,
-            preserveDrawingBuffer: false,
-            oceanRadialSegments: 108,
-            oceanRings: 96,
-            shadowResolution: 1024
-        };
-    }
     return {
-        isMobile: false,
-        label: 'Desktop',
+        isMobile,
+        label: isMobile ? 'Mobile/iPad (Ultra)' : 'Desktop',
         fftSize: 512,
         maxPixelRatio: Math.min(devicePixelRatio || 1, 3),
         msaaSamples: 4,
         bloomEnabled: true,
         antialias: true,
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: !isMobile,
         oceanRadialSegments: 180,
         oceanRings: 150,
         shadowResolution: 4096

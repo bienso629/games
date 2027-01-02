@@ -9,20 +9,21 @@ test('isTouchTabletOrMobile detects classic iPad, iPadOS desktop UA spoof, and l
     assert.equal(isTouchTabletOrMobile({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0', platform: 'Linux x86_64', maxTouchPoints: 0 }), false);
 });
 
-test('createPerformanceProfile tunes heavy GPU passes down on iPad while preserving desktop ultra defaults', () => {
+test('createPerformanceProfile uses max-sharpness Ultra defaults on both iPad and desktop', () => {
     const ipad = createPerformanceProfile({
         nav: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', platform: 'MacIntel', maxTouchPoints: 5 },
         devicePixelRatio: 2
     });
     assert.equal(ipad.isMobile, true);
-    assert.equal(ipad.fftSize, 128);
-    assert.equal(ipad.maxPixelRatio, 1.0);
-    assert.equal(ipad.msaaSamples, 1);
-    assert.equal(ipad.bloomEnabled, false);
-    assert.equal(ipad.antialias, false);
+    assert.equal(ipad.fftSize, 512);
+    assert.equal(ipad.maxPixelRatio, 2);
+    assert.equal(ipad.msaaSamples, 4);
+    assert.equal(ipad.bloomEnabled, true);
+    assert.equal(ipad.antialias, true);
     assert.equal(ipad.preserveDrawingBuffer, false);
-    assert.equal(ipad.shadowResolution, 1024);
-    assert.ok(ipad.oceanRadialSegments < 180 && ipad.oceanRings < 150);
+    assert.equal(ipad.shadowResolution, 4096);
+    assert.equal(ipad.oceanRadialSegments, 180);
+    assert.equal(ipad.oceanRings, 150);
 
     const desktop = createPerformanceProfile({
         nav: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', platform: 'Linux x86_64', maxTouchPoints: 0 },
@@ -33,5 +34,6 @@ test('createPerformanceProfile tunes heavy GPU passes down on iPad while preserv
     assert.equal(desktop.maxPixelRatio, 2);
     assert.equal(desktop.msaaSamples, 4);
     assert.equal(desktop.bloomEnabled, true);
+    assert.equal(desktop.preserveDrawingBuffer, true);
     assert.equal(desktop.shadowResolution, 4096);
 });
