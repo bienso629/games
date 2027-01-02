@@ -22,6 +22,16 @@ import { JETSKI_ANCHORS, createJetski } from './scene/jetski.js';
 import { createStormSystem } from './scene/storm.js';
 import { DEFAULT_KRAKEN_POS, createKraken } from './scene/kraken.js';
 import { DEFAULT_SHARK_HOME, createShark } from './scene/shark.js';
+import {
+    MANA_IDLE_RECOVER_PER_SEC,
+    MAX_HEALTH,
+    MAX_MANA,
+    MAX_OXYGEN,
+    applySharkBite,
+    formatOxygenSeconds,
+    resetVitals,
+    stepVitals
+} from './scene/survival.js';
 import { ROCK_PLACEMENTS, loadCoastRocks } from './scene/coastRocks.js';
 import { CameraController } from './scene/cameraController.js';
 import { PRESETS, mountControls } from './scene/controls.js';
@@ -274,6 +284,57 @@ async function bootstrap() {
         player.setEnabled(true);
         const ridePrompt = document.getElementById('ride-prompt');
         const underwaterTint = document.getElementById('underwater-tint');
+        const damageFlash = document.getElementById('damage-flash');
+        const statusToast = document.getElementById('status-toast');
+        const vitalHpRow = document.getElementById('vital-hp-row');
+        const vitalHpFill = document.getElementById('vital-hp-fill');
+        const vitalHpVal = document.getElementById('vital-hp-val');
+        const vitalO2Row = document.getElementById('vital-o2-row');
+        const vitalO2Fill = document.getElementById('vital-o2-fill');
+        const vitalO2Val = document.getElementById('vital-o2-val');
+        const vitalMpRow = document.getElementById('vital-mp-row');
+        const vitalMpFill = document.getElementById('vital-mp-fill');
+        const vitalMpVal = document.getElementById('vital-mp-val');
+        let toastTimer = 0;
+        const showToast = (msg, durationSec = 3.2) => {
+            if (!statusToast) return;
+            statusToast.textContent = msg;
+            statusToast.hidden = false;
+            toastTimer = durationSec;
+        };
+        const ISLAND_SPAWN = [-118.0, 86.0, Math.PI];
+        const JETSKI_SPAWN = [-114.0, 29.0, Math.PI];
+        const respawnToIsland = (reason) => {
+            const wasRiding = player.isRiding;
+            if (wasRiding) {
+                jetski.setMounted(false);
+                player.dismountVehicle(ISLAND_SPAWN[0], ISLAND_SPAWN[1], ISLAND_SPAWN[2]);
+                jetski.teleport(JETSKI_SPAWN[0], JETSKI_SPAWN[1], JETSKI_SPAWN[2]);
+            }
+            player.teleport(ISLAND_SPAWN[0], ISLAND_SPAWN[1], ISLAND_SPAWN[2]);
+            resetVitals(player.state);
+            shark.resetToHome();
+            controller.setFollowTarget(player);
+            controller.followDistance = 6.2;
+            controller.followPitch = 14.0;
+            controller.followYaw = (ISLAND_SPAWN[2] * 180.0) / Math.PI + 180.0;
+            ui.setDiveActive(false);
+            if (reason === 'oxygen') {
+                showToast('Hết oxy khi lặn. Đã đưa bạn về đảo.', 4.2);
+            } else {
+                showToast('Cá mập đã cắn hết máu. Đã đưa bạn về đảo.', 4.2);
+            }
+        };
+        const onSharkBite = ({ isRiding }) => {
+            const res = applySharkBite(player.state, isRiding);
+            if (res.blocked) {
+                showToast('Cá mập đớp trúng vỏ xe jetski (không mất máu)', 1.7);
+            } else if (res.lethal) {
+                respawnToIsland('shark');
+            } else {
+                showToast(`Cá mập vừa cắn (-${res.damage} máu)`, 1.9);
+            }
+        };
         const skyboxLayer = app.scene.layers.getLayerByName('Skybox');
         const aboveClearColor = new Color(0.03, 0.06, 0.11);
         const uwClearColor = new Color(0.011, 0.168, 0.312);
@@ -439,15 +500,24 @@ async function bootstrap() {
                 controller.followYaw += diff * (1.0 - Math.exp(-3.4 * clampedDt));
             }
             if (ridePrompt) {
-                if (controller.mode === 'follow' && player.isRiding) {
+                if (controller.mode === 'follow' && player.state.exhaustTimer > 0) {
                     ridePrompt.hidden = false;
-                    ridePrompt.textContent = 'Riding Water Bike · WASD drive/reverse · Shift boost · E/F dismount';
+                    ridePrompt.textContent = player.state.isSwimming
+                        ? `Hết mana · Đang bơi tại chỗ để thở (${Math.ceil(player.state.exhaustTimer)}s)`
+                        : `Hết mana · Đang đứng thở hồi thể lực (${Math.ceil(player.state.exhaustTimer)}s)`;
+                } else if (controller.mode === 'follow' && player.isRiding) {
+                    ridePrompt.hidden = false;
+                    ridePrompt.textContent = shark.isHunting
+                        ? 'Cá mập đang lao tới! · WASD lái · Shift tăng tốc · E/F xuống xe'
+                        : 'Riding Water Bike · WASD drive/reverse · Shift boost · E/F dismount';
                 } else if (controller.mode === 'follow' && player.state.isDiving) {
                     ridePrompt.hidden = false;
                     ridePrompt.textContent = 'Diving · Left-drag tilt view to dive/rise · WASD / Arrows swim · Shift surface';
                 } else if (controller.mode === 'follow' && player.state.isSwimming) {
                     ridePrompt.hidden = false;
-                    ridePrompt.textContent = 'Swimming · Press Shift to dive · WASD / Arrows swim';
+                    ridePrompt.textContent = shark.isHunting
+                        ? 'Cá mập đang bơi lại gần! · Bơi nhanh về đảo hoặc lặn né'
+                        : 'Swimming · Press Shift to dive · WASD / Arrows swim';
                 } else if (controller.mode === 'follow' && jetski.distanceTo(player.state.x, player.state.z) <= 4.4) {
                     ridePrompt.hidden = false;
                     ridePrompt.textContent = 'Press E / F to ride Water Bike';
@@ -488,7 +558,46 @@ async function bootstrap() {
             ocean.setStorm(stormFrame.intensity, stormFrame.flash, stormFrame.strikeDir);
             terrain.setStorm(stormFrame.intensity, stormFrame.flash, stormFrame.time);
             kraken.update(stormFrame.intensity, stormFrame.time, stormFrame.flash, stormFrame.strikeDir, sky.sunDirectionArray, uwBlend, cameraEntity);
-            shark.update(simDt, stormFrame.time, player, jetski);
+            shark.update(simDt, stormFrame.time, player, jetski, onSharkBite);
+
+            if (player.isRiding && simDt > 0) {
+                player.state.mana = Math.min(MAX_MANA, (player.state.mana ?? MAX_MANA) + MANA_IDLE_RECOVER_PER_SEC * simDt);
+            }
+            const vitalsRes = stepVitals(player.state, {
+                dt: simDt,
+                isDiving: player.state.isDiving,
+                isUnderwater: !player.isRiding && player.state.isSwimming && (player.state.diveDepth || 0) >= 0.35,
+                isRiding: player.isRiding,
+                isSwimming: player.state.isSwimming
+            });
+            if (vitalsRes.respawnReason) {
+                respawnToIsland(vitalsRes.respawnReason);
+            }
+            if (vitalHpFill && vitalHpVal) {
+                const hp = Math.max(0, Math.min(MAX_HEALTH, player.state.health ?? MAX_HEALTH));
+                vitalHpFill.style.width = `${(hp / MAX_HEALTH) * 100}%`;
+                vitalHpVal.textContent = String(Math.ceil(hp));
+                vitalHpRow?.classList.toggle('low', hp <= 34);
+            }
+            if (vitalO2Fill && vitalO2Val) {
+                const o2 = Math.max(0, Math.min(MAX_OXYGEN, player.state.oxygen ?? MAX_OXYGEN));
+                vitalO2Fill.style.width = `${(o2 / MAX_OXYGEN) * 100}%`;
+                vitalO2Val.textContent = formatOxygenSeconds(o2);
+                vitalO2Row?.classList.toggle('low', o2 <= 18);
+            }
+            if (vitalMpFill && vitalMpVal) {
+                const mp = Math.max(0, Math.min(MAX_MANA, player.state.mana ?? MAX_MANA));
+                vitalMpFill.style.width = `${(mp / MAX_MANA) * 100}%`;
+                vitalMpVal.textContent = String(Math.round(mp));
+                vitalMpRow?.classList.toggle('low', mp <= 15 || (player.state.exhaustTimer ?? 0) > 0);
+            }
+            if (damageFlash) {
+                damageFlash.style.opacity = ((player.state.hitFlash ?? 0) * 0.85).toFixed(3);
+            }
+            if (toastTimer > 0 && statusToast) {
+                toastTimer = Math.max(0, toastTimer - clampedDt);
+                if (toastTimer <= 0) statusToast.hidden = true;
+            }
 
             const camDepth = Math.max(0.0, -camP.y);
             const bedDepthHere = Math.max(0.0, -sampleCoastHeight(camP.x, camP.z));
@@ -582,6 +691,7 @@ async function bootstrap() {
                 sharkZ: sZ,
                 sharkYaw: shark.currentYaw,
                 sharkSurface: shark.isSurfacePass,
+                sharkHunting: shark.isHunting,
                 storm: stormFrame.intensity,
                 time: stormFrame.time
             });
@@ -632,6 +742,7 @@ async function bootstrap() {
             perf,
             toggleMountJetski,
             toggleDive,
+            respawnToIsland,
             presets: PRESETS,
             setPreset(id) {
                 const p = PRESETS.find((item) => item.id === id);

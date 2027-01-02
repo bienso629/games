@@ -191,7 +191,7 @@ export function createMinimap(canvas, { rockPlacements = [], emergentPeaks = [],
         return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][idx];
     };
 
-    const update = ({ x, y, z, fwdX = 0, fwdZ = -1, jetskiX = null, jetskiZ = null, krakenX = null, krakenZ = null, krakenDiveT = 0, sharkX = null, sharkZ = null, sharkYaw = 0, sharkSurface = false, storm = 0, time = 0 }) => {
+    const update = ({ x, y, z, fwdX = 0, fwdZ = -1, jetskiX = null, jetskiZ = null, krakenX = null, krakenZ = null, krakenDiveT = 0, sharkX = null, sharkZ = null, sharkYaw = 0, sharkSurface = false, sharkHunting = false, storm = 0, time = 0 }) => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(bgCanvas, 0, 0);
 
@@ -265,14 +265,16 @@ export function createMinimap(canvas, { rockPlacements = [], emergentPeaks = [],
             const sx = toMapX(sharkX);
             const sy = toMapY(sharkZ);
             const sDist = Math.round(Math.hypot(sharkX - x, sharkZ - z));
-            if (sDist < 260) {
-                sharkReadout = ` · Shark ${sDist}m`;
+            if (sDist < 420 || sharkHunting) {
+                sharkReadout = sharkHunting ? ` · Shark ${sDist}m!` : ` · Shark ${sDist}m`;
             }
-            if (sharkSurface) {
-                ctx.strokeStyle = `rgba(210, 238, 255, ${(0.28 + 0.36 * pulse).toFixed(2)})`;
-                ctx.lineWidth = 1.0 * dpr;
+            if (sharkSurface || sharkHunting) {
+                ctx.strokeStyle = sharkHunting
+                    ? `rgba(255, 92, 82, ${(0.42 + 0.48 * pulse).toFixed(2)})`
+                    : `rgba(210, 238, 255, ${(0.28 + 0.36 * pulse).toFixed(2)})`;
+                ctx.lineWidth = (sharkHunting ? 1.4 : 1.0) * dpr;
                 ctx.beginPath();
-                ctx.arc(sx, sy, (4.8 + pulse * 3.2) * dpr, 0, Math.PI * 2);
+                ctx.arc(sx, sy, (4.8 + pulse * (sharkHunting ? 4.4 : 3.2)) * dpr, 0, Math.PI * 2);
                 ctx.stroke();
             }
             // PlayCanvas yaw: 0=+Z (map down), +PI/2=+X (map right) -> canvas angle atan2(cos(yaw), sin(yaw))
@@ -280,7 +282,7 @@ export function createMinimap(canvas, { rockPlacements = [], emergentPeaks = [],
             ctx.save();
             ctx.translate(sx, sy);
             ctx.rotate(sAng);
-            ctx.fillStyle = sharkSurface ? '#f2fbff' : '#8fd2f0';
+            ctx.fillStyle = sharkHunting ? '#ff5a52' : (sharkSurface ? '#f2fbff' : '#8fd2f0');
             ctx.strokeStyle = '#071018';
             ctx.lineWidth = 1.0 * dpr;
             ctx.beginPath();

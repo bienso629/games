@@ -362,9 +362,103 @@
             left: 16px;
             z-index: 10;
             display: flex;
+            flex-direction: column;
             align-items: flex-start;
             gap: 8px;
         }
+        #vitals-card {
+            width: 204px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: rgba(7, 16, 24, 0.72);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.42);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            pointer-events: none;
+        }
+        .vital-row {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .vital-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 9px;
+            letter-spacing: 0.11em;
+            text-transform: uppercase;
+            color: rgba(236, 245, 245, 0.88);
+            font-variant-numeric: tabular-nums;
+        }
+        .vital-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .vital-track {
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.12);
+        }
+        .vital-fill {
+            width: 100%;
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.08s linear;
+        }
+        #vital-hp-fill {
+            background: linear-gradient(90deg, #c92f3e 0%, #ff6b6b 100%);
+            box-shadow: 0 0 10px rgba(255, 92, 92, 0.35);
+        }
+        #vital-o2-fill {
+            background: linear-gradient(90deg, #1b87d6 0%, #5ce8ff 100%);
+            box-shadow: 0 0 10px rgba(92, 232, 255, 0.35);
+        }
+        #vital-mp-fill {
+            background: linear-gradient(90deg, #5663f0 0%, #a08aff 100%);
+            box-shadow: 0 0 10px rgba(140, 122, 255, 0.35);
+        }
+        .vital-row.low .vital-track {
+            box-shadow: 0 0 0 1px rgba(255, 92, 82, 0.72);
+            animation: vital-pulse 0.7s ease-in-out infinite alternate;
+        }
+        @keyframes vital-pulse {
+            from { opacity: 0.72; }
+            to { opacity: 1.0; }
+        }
+        #damage-flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 6;
+            opacity: 0;
+            background: radial-gradient(circle at 50% 50%, rgba(220, 32, 42, 0.0) 38%, rgba(210, 22, 34, 0.58) 100%);
+        }
+        #status-toast {
+            position: fixed;
+            top: 22px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 26;
+            max-width: min(440px, 88vw);
+            padding: 9px 16px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 118, 108, 0.65);
+            background: rgba(18, 10, 14, 0.88);
+            color: #fff2f0;
+            font-size: 11px;
+            letter-spacing: 0.06em;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+            pointer-events: none;
+            text-align: center;
+        }
+        #status-toast[hidden] { display: none; }
         #minimap-card {
             display: flex;
             flex-direction: column;
@@ -635,6 +729,8 @@
 <body>
     <canvas id="viewport" aria-label="Clean-room FFT ocean and atmospheric sky viewport"></canvas>
     <div id="underwater-tint" aria-hidden="true"></div>
+    <div id="damage-flash" aria-hidden="true"></div>
+    <div id="status-toast" role="status" aria-live="polite" hidden></div>
 
     <div id="context-menu" role="menu" aria-label="Game controls" hidden>
         <div class="menu-label">Controls</div>
@@ -688,10 +784,42 @@
         </div>
     </aside>
 
-    <div id="top-left-hud" aria-label="Mini map">
+    <div id="top-left-hud" aria-label="Mini map and character vitals">
         <div id="minimap-card">
             <canvas id="minimap" aria-label="Nautical map showing sandbar cay, coral oasis, and deep rocky reef canyon"></canvas>
             <div id="minimap-readout">Reef --m</div>
+        </div>
+        <div id="vitals-card" aria-label="Chỉ số nhân vật">
+            <div class="vital-row" id="vital-hp-row">
+                <div class="vital-head">
+                    <span class="vital-label">
+                        <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14s-5.5-3.4-5.5-7.6A3.4 3.4 0 0 1 8 4.1a3.4 3.4 0 0 1 5.5 2.3C13.5 10.6 8 14 8 14Z" fill="#ff6b6b"/></svg>
+                        Máu
+                    </span>
+                    <span id="vital-hp-val">100</span>
+                </div>
+                <div class="vital-track"><div id="vital-hp-fill" class="vital-fill"></div></div>
+            </div>
+            <div class="vital-row" id="vital-o2-row">
+                <div class="vital-head">
+                    <span class="vital-label">
+                        <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="#5ce8ff" stroke-width="2"/><circle cx="10" cy="6" r="1.4" fill="#bff6ff"/></svg>
+                        Oxy
+                    </span>
+                    <span id="vital-o2-val">3:00</span>
+                </div>
+                <div class="vital-track"><div id="vital-o2-fill" class="vital-fill"></div></div>
+            </div>
+            <div class="vital-row" id="vital-mp-row">
+                <div class="vital-head">
+                    <span class="vital-label">
+                        <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.4 1.5L3.5 9h4.1l-1 5.5L12.5 7H8.4l1-5.5Z" fill="#a08aff"/></svg>
+                        Mana
+                    </span>
+                    <span id="vital-mp-val">100</span>
+                </div>
+                <div class="vital-track"><div id="vital-mp-fill" class="vital-fill"></div></div>
+            </div>
         </div>
     </div>
 

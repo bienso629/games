@@ -412,6 +412,26 @@ function attachSharkAnimations(modelEntity, container) {
     return modelEntity.anim;
 }
 
+/**
+ * Pure predator target evaluator (exported for unit tests).
+ * Triggers whenever the player enters the ocean (swimming, diving, or riding jetski), regardless of distance!
+ */
+export function evalSharkThreatMode({ isRiding = false, isSwimming = false, isDiving = false, distToPlayer = Infinity, recoilTimer = 0 }) {
+    const inOcean = Boolean(isRiding || isSwimming || isDiving);
+    if (!inOcean) {
+        return { mode: 'patrol', hunting: false, attacking: false, speed: 6.4 };
+    }
+    if (recoilTimer > 0) {
+        return { mode: 'recoil', hunting: true, attacking: false, speed: 11.2 };
+    }
+    if (distToPlayer <= 16.0) {
+        return { mode: 'attack', hunting: true, attacking: true, speed: 13.0 };
+    }
+    // High intercept speed from afar so the shark rushes in quickly when you drop into the sea!
+    const interceptSpeed = distToPlayer > 50.0 ? 15.5 : 11.5;
+    return { mode: 'hunt', hunting: true, attacking: false, speed: interceptSpeed };
+}
+
 export function createShark(app, options = {}) {
     const homeX = options.x ?? DEFAULT_SHARK_HOME[0];
     const homeZ = options.z ?? DEFAULT_SHARK_HOME[1];
@@ -436,6 +456,11 @@ export function createShark(app, options = {}) {
     let curRoll = 0.0;
     let curTime = 0.0;
     let surfacePass = initPose.isSurfacePass;
+    let hunting = false;
+    let attacking = false;
+    let biteCooldown = 0.0;
+    let recoilTimer = 0.0;
+    let recoilSide = 1.0;
 
     loadSharkContainer(app, SHARK_MODEL_URL)
         .then((container) => {
@@ -489,56 +514,104 @@ export function createShark(app, options = {}) {
         return obsOut;
     };
 
+    const resetToHome = () => {
+        const pose = evalSharkPatrolPose(curTime, homeX, homeZ);
+        curX = pose.x;
+        curY = pose.y;
+        curZ = pose.z;
+        curYaw = pose.yawRad;
+        curPitch = pose.pitchDeg;
+        curRoll = 0.0;
+        surfacePass = pose.isSurfacePass;
+        hunting = false;
+        attacking = false;
+        biteCooldown = 0.0;
+        recoilTimer = 0.0;
+        root.setPosition(curX, curY, curZ);
+        root.setEulerAngles(curPitch, (curYaw * 180.0) / Math.PI, curRoll);
+        if (animComp?.baseLayer && activeClip !== 'swimming') {
+            animComp.baseLayer.transition('swimming', 0.2);
+            activeClip = 'swimming';
+        }
+    };
+
     return {
         entity: root,
         get isLoaded() { return loaded; },
         get currentPosition() { return [curX, curY, curZ]; },
         get currentYaw() { return curYaw; },
         get isSurfacePass() { return surfacePass; },
+        get isHunting() { return hunting; },
+        get isAttacking() { return attacking; },
+        resetToHome,
         getObstaclesNear,
-        update(dt, timeSec, player = null, jetski = null) {
+        update(dt, timeSec, player = null, jetski = null, onBite = null) {
             if (dt <= 0 && loaded) {
                 return;
             }
             curTime = typeof timeSec === 'number' ? timeSec : (curTime + dt);
+            biteCooldown = Math.max(0.0, biteCooldown - dt);
+            recoilTimer = Math.max(0.0, recoilTimer - dt);
             const patrol = evalSharkPatrolPose(curTime, homeX, homeZ);
 
-            // Check if player or jetski enters the reef hunting ground; orbit them intimidatingly!
+            // As soon as player jumps into the sea (swimming/diving) OR rides jetski on water, shark locks on from afar!
             let targetX = patrol.x;
             let targetY = patrol.y;
             let targetZ = patrol.z;
-            let closeThreat = false;
+            const isRiding = Boolean(player?.isRiding && jetski?.state);
+            const isSwimming = Boolean(player?.state?.isSwimming);
+            const isDiving = Boolean(player?.state?.isDiving);
+            const focus = isRiding ? jetski.state : player?.state;
+            const dist3D = focus
+                ? Math.hypot(curX - focus.x, (curY - (focus.y ?? -1.0)) * 0.85, curZ - focus.z)
+                : Infinity;
+            const threat = evalSharkThreatMode({ isRiding, isSwimming, isDiving, distToPlayer: dist3D, recoilTimer });
+            hunting = threat.hunting;
+            attacking = threat.attacking;
 
-            const focus = player?.isRiding && jetski?.state
-                ? jetski.state
-                : player?.state;
-            if (focus) {
-                const playerDistToReef = Math.hypot(focus.x - homeX, focus.z - homeZ);
-                if (playerDistToReef < 145.0) {
-                    const orbitAng = curTime * 0.42;
-                    const orbitR = 17.5;
-                    targetX = focus.x + Math.cos(orbitAng) * orbitR;
-                    targetZ = focus.z + Math.sin(orbitAng) * orbitR;
-                    targetY = Math.min(-1.18, Math.max(sampleCoastHeight(targetX, targetZ) + 3.4, (focus.y ?? -1.5) - 0.35));
-                    closeThreat = Math.hypot(curX - focus.x, curZ - focus.z) < 28.0;
+            if (hunting && focus) {
+                const focusY = focus.y ?? -1.2;
+                if (threat.mode === 'recoil') {
+                    // Brief banking sweep past victim after landing a bite before circling back!
+                    const sideYaw = curYaw + recoilSide * 1.15;
+                    targetX = focus.x + Math.sin(sideYaw) * 18.0;
+                    targetZ = focus.z + Math.cos(sideYaw) * 18.0;
+                    targetY = Math.min(-1.05, Math.max(sampleCoastHeight(targetX, targetZ) + 2.2, focusY - 0.8));
+                } else {
+                    targetX = focus.x;
+                    targetZ = focus.z;
+                    targetY = Math.min(-0.98, Math.max(sampleCoastHeight(targetX, targetZ) + 1.9, focusY - (isRiding ? 0.35 : 0.15)));
+                }
+
+                // Trigger bite damage when jaws reach the swimmer or jetski rider!
+                const hitRadius = isRiding ? 5.2 : 4.2;
+                if (threat.mode !== 'recoil' && biteCooldown <= 0.0 && dist3D <= hitRadius) {
+                    biteCooldown = 2.6;
+                    recoilTimer = 1.65;
+                    recoilSide = -recoilSide;
+                    attacking = true;
+                    if (typeof onBite === 'function') {
+                        onBite({ isRiding, x: curX, y: curY, z: curZ });
+                    }
                 }
             }
 
             [targetX, targetZ] = steerAwayFromRocks(targetX, targetZ, targetY);
             const groundHere = sampleCoastHeight(targetX, targetZ);
-            targetY = Math.max(groundHere + 3.6, Math.min(-1.08, targetY));
+            const minTargetClear = hunting ? 1.8 : 3.6;
+            targetY = Math.max(groundHere + minTargetClear, Math.min(-0.95, targetY));
 
             const toX = targetX - curX;
             const toZ = targetZ - curZ;
             const distToTarget = Math.hypot(toX, toZ);
-            const cruiseSpeed = closeThreat ? 8.8 : 6.4;
+            const cruiseSpeed = threat.speed;
 
             let desiredYaw = curYaw;
             if (distToTarget > 0.8) {
                 desiredYaw = Math.atan2(toX, toZ);
             }
             const yawErr = normalizeAngle(desiredYaw - curYaw);
-            const maxTurn = 1.15 * dt;
+            const maxTurn = (hunting ? 2.15 : 1.15) * dt;
             const yawStep = clamp(yawErr, -maxTurn, maxTurn);
             curYaw = normalizeAngle(curYaw + yawStep);
             const turnRate = dt > 1e-4 ? yawStep / dt : 0;
@@ -547,30 +620,30 @@ export function createShark(app, options = {}) {
             curX += Math.sin(curYaw) * (distToTarget > 0.4 ? cruiseSpeed * dt : moveDist);
             curZ += Math.cos(curYaw) * (distToTarget > 0.4 ? cruiseSpeed * dt : moveDist);
 
-            // Hard floor guard above seabed
-            const minSafeY = sampleCoastHeight(curX, curZ) + 3.3;
+            // Hard floor guard above seabed (shallow enough to chase swimmers right to waist depth, never beaching!)
+            const minSafeY = sampleCoastHeight(curX, curZ) + (hunting ? 1.6 : 3.3);
             const desiredY = Math.max(minSafeY, targetY);
             const prevY = curY;
-            curY += (desiredY - curY) * (1.0 - Math.exp(-1.6 * dt));
+            curY += (desiredY - curY) * (1.0 - Math.exp(-(hunting ? 2.6 : 1.6) * dt));
             surfacePass = curY >= -1.72;
 
             const vy = dt > 1e-4 ? (curY - prevY) / dt : 0;
-            const desiredPitch = clamp(-vy * 4.8, -18.0, 18.0);
+            const desiredPitch = clamp(-vy * 4.8, -20.0, 20.0);
             curPitch += (desiredPitch - curPitch) * (1.0 - Math.exp(-3.0 * dt));
 
-            const desiredRoll = clamp(-turnRate * 16.0, -22.0, 22.0);
+            const desiredRoll = clamp(-turnRate * 16.0, -24.0, 24.0);
             curRoll += (desiredRoll - curRoll) * (1.0 - Math.exp(-3.5 * dt));
 
             root.setPosition(curX, curY, curZ);
             root.setEulerAngles(curPitch, (curYaw * 180.0) / Math.PI, curRoll);
 
             if (animComp?.baseLayer && loaded) {
-                const desiredClip = closeThreat ? 'bite' : 'swimming';
+                const desiredClip = attacking ? 'bite' : 'swimming';
                 if (desiredClip !== activeClip) {
-                    animComp.baseLayer.transition(desiredClip, 0.25);
+                    animComp.baseLayer.transition(desiredClip, 0.22);
                     activeClip = desiredClip;
                 }
-                animComp.speed = closeThreat ? 0.90 : Math.max(0.75, Math.min(1.4, cruiseSpeed / 6.4));
+                animComp.speed = attacking ? 1.05 : Math.max(0.80, Math.min(1.85, cruiseSpeed / 6.4));
             }
         },
         destroy() {

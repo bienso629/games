@@ -1,5 +1,17 @@
 import { getCachedAssetFile } from './assetCache.js';
 import {
+    EXHAUST_REST_SEC,
+    MANA_IDLE_RECOVER_PER_SEC,
+    MANA_RUN_DRAIN_PER_SEC,
+    MANA_SWIM_DRAIN_PER_SEC,
+    MANA_SWIM_SPRINT_DRAIN_PER_SEC,
+    MANA_WALK_RECOVER_PER_SEC,
+    MAX_HEALTH,
+    MAX_MANA,
+    MAX_OXYGEN,
+    HEALTH_REGEN_DELAY_SEC
+} from './survival.js';
+import {
     AnimStateGraph,
     Asset,
     BoundingBox,
@@ -132,7 +144,6 @@ function normalizeAngleRad(a) {
 }
 
 const MAX_RUN_SEC = 60.0;
-const EXHAUST_REST_SEC = 5.0;
 
 /**
  * Pure movement step helper (exported for unit tests).
@@ -254,6 +265,11 @@ export function stepCharacterPhysics(
     state.moveHoldTime = state.moveHoldTime ?? 0;
     state.runTimer = state.runTimer ?? 0;
     state.exhaustTimer = state.exhaustTimer ?? 0;
+    state.health = state.health ?? MAX_HEALTH;
+    state.oxygen = state.oxygen ?? MAX_OXYGEN;
+    state.mana = state.mana ?? MAX_MANA;
+    state.sinceDamageSec = state.sinceDamageSec ?? HEALTH_REGEN_DELAY_SEC;
+    state.hitFlash = state.hitFlash ?? 0;
     state.isRunning = state.isRunning ?? false;
     state.isSwimming = state.isSwimming ?? false;
     state.swimBlend = state.swimBlend ?? 0;
@@ -280,7 +296,6 @@ export function stepCharacterPhysics(
             state.vy = 0;
             state.jumpHeight = 0;
             state.isRunning = false;
-            state.exhaustTimer = 0;
         } else if (state.isSwimming && !state.isDiving && curDepth < 0.78) {
             state.isSwimming = false;
             state.moveHoldTime = 0;
@@ -297,24 +312,45 @@ export function stepCharacterPhysics(
     }
 
     let canMove = true;
-    if (state.isSwimming) {
-        state.exhaustTimer = 0;
-        state.runTimer = Math.max(0, state.runTimer - dt * 2.5);
-        state.moveHoldTime = 0;
-        state.isRunning = Boolean(input.sprint) && mag > 1e-4;
-    } else if (state.exhaustTimer > 0) {
+    if (state.exhaustTimer > 0) {
+        // Stand still panting on land OR tread water in place at sea while mana refills to 100.
         state.exhaustTimer = Math.max(0, state.exhaustTimer - dt);
         state.isRunning = false;
         state.moveHoldTime = 0;
+        state.mana = Math.min(MAX_MANA, state.mana + (MAX_MANA / EXHAUST_REST_SEC) * dt);
+        state.runTimer = Math.max(0, state.runTimer - dt * 4.0);
+        if (state.exhaustTimer <= 0) {
+            state.mana = MAX_MANA;
+            state.runTimer = 0;
+        }
         canMove = false;
+    } else if (state.isSwimming) {
+        state.moveHoldTime = 0;
+        if (mag > 1e-4) {
+            state.isRunning = Boolean(input.sprint);
+            const drain = state.isRunning ? MANA_SWIM_SPRINT_DRAIN_PER_SEC : MANA_SWIM_DRAIN_PER_SEC;
+            state.mana = Math.max(0, state.mana - drain * dt);
+            state.runTimer = Math.max(0, state.runTimer - dt * 2.5);
+            if (state.mana <= 0) {
+                state.isRunning = false;
+                state.exhaustTimer = EXHAUST_REST_SEC;
+                canMove = false;
+            }
+        } else {
+            state.isRunning = false;
+            state.mana = Math.min(MAX_MANA, state.mana + MANA_IDLE_RECOVER_PER_SEC * dt);
+            state.runTimer = Math.max(0, state.runTimer - dt * 2.5);
+        }
     } else if (mag > 1e-4) {
         state.moveHoldTime += dt;
         const wantRun = Boolean(input.sprint);
         state.isRunning = wantRun;
         if (wantRun) {
             state.runTimer += dt;
-            if (state.runTimer >= MAX_RUN_SEC) {
+            state.mana = Math.max(0, state.mana - MANA_RUN_DRAIN_PER_SEC * dt);
+            if (state.mana <= 0 || state.runTimer >= MAX_RUN_SEC) {
                 state.runTimer = 0;
+                state.mana = 0;
                 state.moveHoldTime = 0;
                 state.isRunning = false;
                 state.exhaustTimer = EXHAUST_REST_SEC;
@@ -322,11 +358,13 @@ export function stepCharacterPhysics(
             }
         } else {
             state.runTimer = Math.max(0, state.runTimer - dt * 1.5);
+            state.mana = Math.min(MAX_MANA, state.mana + MANA_WALK_RECOVER_PER_SEC * dt);
         }
     } else {
         state.moveHoldTime = 0;
         state.isRunning = false;
         state.runTimer = Math.max(0, state.runTimer - dt * 2.0);
+        state.mana = Math.min(MAX_MANA, state.mana + MANA_IDLE_RECOVER_PER_SEC * dt);
     }
 
     const moveSpeed = !canMove
@@ -604,7 +642,7 @@ export async function createPlayerCharacter(app, options = {}) {
         if (!hasAnims || !modelEntity.anim?.baseLayer) return;
         let desired = 'Idle';
         if (state.isSwimming) {
-            const wantSwim = state.speed > 0.35 || state.isDiving || state.diveDepth > 0.12;
+            const wantSwim = state.exhaustTimer <= 0 && (state.speed > 0.35 || state.isDiving || state.diveDepth > 0.12);
             desired = (wantSwim && animClips.has('Swim')) ? 'Swim' : (animClips.has('SwimIdle') ? 'SwimIdle' : 'Idle');
         } else if (state.exhaustTimer > 0 && animClips.has('Exhausted')) {
             desired = 'Exhausted';
@@ -822,6 +860,11 @@ export async function createPlayerCharacter(app, options = {}) {
         moveHoldTime: 0,
         runTimer: 0,
         exhaustTimer: 0,
+        health: MAX_HEALTH,
+        oxygen: MAX_OXYGEN,
+        mana: MAX_MANA,
+        sinceDamageSec: HEALTH_REGEN_DELAY_SEC,
+        hitFlash: 0,
         isRunning: false,
         isSwimming: false,
         swimBlend: 0,
