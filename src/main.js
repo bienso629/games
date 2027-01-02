@@ -25,7 +25,7 @@ import { ROCK_PLACEMENTS, loadCoastRocks } from './scene/coastRocks.js';
 import { CameraController } from './scene/cameraController.js';
 import { PRESETS, mountControls } from './scene/controls.js';
 import { createGamepadManager } from './scene/gamepad.js';
-import { createPerformanceProfile } from './scene/deviceProfile.js';
+import { createPerformanceProfile, getGpuRendererString, isTouchTabletOrMobile } from './scene/deviceProfile.js';
 import {
     formatBytes,
     formatSpeed,
@@ -118,15 +118,16 @@ async function bootstrap() {
             updateLoaderUI({ ...prog, pct: preloadMaxPct });
         });
 
-        const perf = createPerformanceProfile();
+        const isMobileDevice = isTouchTabletOrMobile();
         const device = await createGraphicsDevice(canvas, {
             deviceTypes: ['webgl2'],
-            antialias: perf.antialias,
+            antialias: true,
             alpha: false,
             depth: true,
             stencil: true,
-            preserveDrawingBuffer: perf.preserveDrawingBuffer
+            preserveDrawingBuffer: !isMobileDevice
         });
+        const perf = createPerformanceProfile({ gpuRenderer: getGpuRendererString(device) });
 
         const app = new Application(canvas, { graphicsDevice: device });
         app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
