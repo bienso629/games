@@ -21,6 +21,7 @@ import { createCharacterViewer } from './scene/characterViewer.js';
 import { JETSKI_ANCHORS, createJetski } from './scene/jetski.js';
 import { createStormSystem } from './scene/storm.js';
 import { DEFAULT_KRAKEN_POS, createKraken } from './scene/kraken.js';
+import { DEFAULT_SHARK_HOME, createShark } from './scene/shark.js';
 import { ROCK_PLACEMENTS, loadCoastRocks } from './scene/coastRocks.js';
 import { CameraController } from './scene/cameraController.js';
 import { PRESETS, mountControls } from './scene/controls.js';
@@ -235,10 +236,17 @@ async function bootstrap() {
             rockColliders: coastRocks.rockColliders
         });
         const kraken = createKraken(app, { x: DEFAULT_KRAKEN_POS[0], z: DEFAULT_KRAKEN_POS[1] });
+        const shark = createShark(app, {
+            x: DEFAULT_SHARK_HOME[0],
+            z: DEFAULT_SHARK_HOME[1],
+            rockVolumes: coastRocks.rockVolumes
+        });
         player.setDynamicObstacles((px, pz) => {
             const corals = underwaterReef.getCoralObstaclesNear(px, pz);
             const kHits = kraken.getObstaclesNear(px, pz);
-            return kHits.length > 0 ? corals.concat(kHits) : corals;
+            const sHits = shark.getObstaclesNear(px, pz);
+            if (kHits.length === 0 && sHits.length === 0) return corals;
+            return corals.concat(kHits, sHits);
         });
         storm.setIntensity(startPreset.storm ?? 0.0);
         player.syncSky(sky);
@@ -480,6 +488,7 @@ async function bootstrap() {
             ocean.setStorm(stormFrame.intensity, stormFrame.flash, stormFrame.strikeDir);
             terrain.setStorm(stormFrame.intensity, stormFrame.flash, stormFrame.time);
             kraken.update(stormFrame.intensity, stormFrame.time, stormFrame.flash, stormFrame.strikeDir, sky.sunDirectionArray, uwBlend, cameraEntity);
+            shark.update(simDt, stormFrame.time, player, jetski);
 
             const camDepth = Math.max(0.0, -camP.y);
             const bedDepthHere = Math.max(0.0, -sampleCoastHeight(camP.x, camP.z));
@@ -557,6 +566,7 @@ async function bootstrap() {
             vegetation.update(simDt);
             const focus = resolveMinimapFocus(controller.mode, player, jetski, camP);
             const [kX, kZ] = kraken.currentPosition;
+            const [sX, , sZ] = shark.currentPosition;
             minimap.update({
                 x: focus.x,
                 y: focus.y,
@@ -568,6 +578,10 @@ async function bootstrap() {
                 krakenX: kX,
                 krakenZ: kZ,
                 krakenDiveT: kraken.diveBlend,
+                sharkX: sX,
+                sharkZ: sZ,
+                sharkYaw: shark.currentYaw,
+                sharkSurface: shark.isSurfacePass,
                 storm: stormFrame.intensity,
                 time: stormFrame.time
             });
@@ -607,6 +621,7 @@ async function bootstrap() {
             sky,
             storm,
             kraken,
+            shark,
             vegetation,
             underwaterReef,
             player,

@@ -34,6 +34,11 @@ import {
     createOctopusEyeBlinker,
     evalOctopusBreathPose
 } from './kraken.js';
+import {
+    BITE_DURATION as SHARK_BITE_DURATION,
+    SHARK_SCALE,
+    createSharkAnimator
+} from './shark.js';
 
 export const CHARACTER_CATALOG = [
     {
@@ -96,6 +101,25 @@ export const CHARACTER_CATALOG = [
             ['Bán kính va chạm thân', '0.62 m (3 điểm dò dọc mũi–đuôi)'],
             ['Điểm ngồi lái', 'seat (0.00, 0.28, -0.14)']
         ]
+    },
+    {
+        id: 'shark',
+        name: 'Cá mập trắng',
+        subtitle: 'Sát thủ bãi đá ngầm',
+        url: './assets/models/shark.glb',
+        gameScale: SHARK_SCALE,
+        gameScaleLabel: '0.54× (dài ~9.0 m · 31 xương · 51,279 tris)',
+        fitHeightM: 2.35,
+        defaultYawDeg: 32,
+        defaultPitchDeg: 14,
+        animMode: 'embedded',
+        stats: [
+            ['Vai trò', 'Tuần tra quanh bãi đá ngầm sâu [398, -78]'],
+            ['Nguồn mô hình', 'BabylonJS/MeshesLibrary (CC BY 4.0)'],
+            ['Kích thước', 'Dài ~9.0 m · 2K PBR albedo / normal / occlusion'],
+            ['Số khớp xương', '31 khớp (kèm Jaw, Upper_Teeth, 3 xương môi trên, mắt L/R)'],
+            ['Hoạt ảnh gắn sẵn', 'swimming · circling · bite (keyframe thực)']
+        ]
     }
 ];
 
@@ -107,7 +131,10 @@ const ACTION_LABELS = {
     Exhausted: 'Mệt / thở dốc (Exhausted)',
     Ride: 'Lái mô tô nước (Ride)',
     SwimIdle: 'Nổi chờ (SwimIdle)',
-    Swim: 'Bơi sải (Swim)'
+    Swim: 'Bơi sải (Swim)',
+    swimming: 'Bơi tuần tra (swimming)',
+    circling: 'Bơi lượn vòng (circling)',
+    bite: 'Đớp mồi (bite)'
 };
 
 const BONE_COLORS = {
@@ -698,6 +725,20 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
                     scrubEl.value = String(cur);
                     timeEl.textContent = `${cur.toFixed(2)} / ${dur.toFixed(2)}s`;
                 }
+            } else if (entry.spec.animMode === 'procedural' && entry.sharkAnimator) {
+                const actionDef = entry.spec.proceduralActions.find((a) => a.id === activeAction) || entry.spec.proceduralActions[0];
+                const dur = actionDef.duration || 0;
+                if (playing && !isScrubbing && dur > 0) {
+                    procClock = (procClock + safeDt * playSpeed) % dur;
+                }
+                if (!isScrubbing) {
+                    scrubEl.value = String(dur > 0 ? procClock : 0);
+                    timeEl.textContent = dur > 0 ? `${procClock.toFixed(2)} / ${dur.toFixed(2)}s` : 'Tư thế gốc';
+                }
+                entry.modelPivot.setLocalPosition(0, 0, 0);
+                entry.modelPivot.setLocalEulerAngles(0, 0, 0);
+                entry.modelPivot.setLocalScale(1, 1, 1);
+                entry.sharkAnimator.update(procClock, actionDef.id, 0, actionDef.id === 'bite' ? 1.35 : 1.0);
             } else if (entry.spec.animMode === 'procedural' && entry.armChains) {
                 const actionDef = entry.spec.proceduralActions.find((a) => a.id === activeAction) || entry.spec.proceduralActions[0];
                 const dur = actionDef.duration || 0;
@@ -816,12 +857,22 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
         const meshInstances = renderComponents.flatMap((r) => r.meshInstances);
         for (const mi of meshInstances) mi.cull = false;
 
-        // Compute raw bounding box for grounding and auto framing
+        modelEntity.setLocalPosition(0, 0, 0);
+        modelEntity.setLocalScale(1, 1, 1);
+        modelEntity.syncHierarchy();
+
+        // Compute raw bounding box for grounding and auto framing (supports cm-scaled glTF skinned roots)
         const rawBox = new BoundingBox();
+        const tmpBox = new BoundingBox();
         let hasBox = false;
         for (const mi of meshInstances) {
-            if (!hasBox) { rawBox.copy(mi.aabb); hasBox = true; }
-            else rawBox.add(mi.aabb);
+            if (mi.skinInstance && mi.mesh?.aabb && mi.node) {
+                tmpBox.setFromTransformedAabb(mi.mesh.aabb, mi.node.getWorldTransform());
+            } else {
+                tmpBox.copy(mi.aabb);
+            }
+            if (!hasBox) { rawBox.copy(tmpBox); hasBox = true; }
+            else rawBox.add(tmpBox);
         }
         const rawW = hasBox ? rawBox.halfExtents.x * 2 : 1;
         const rawH = hasBox ? rawBox.halfExtents.y * 2 : 1;
@@ -844,6 +895,7 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
 
         let armChains = null;
         let eyeBlinker = null;
+        let sharkAnimator = null;
         if (spec.animMode === 'embedded') {
             const animTracks = (container.animations || []).map((a) => a?.resource).filter((t) => t?.name);
             if (animTracks.length > 0) {
@@ -871,6 +923,12 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
                     modelEntity.anim.baseLayer.assignAnimation(tr.name, tr);
                 }
                 modelEntity.anim.playing = true;
+            }
+        } else if (spec.animMode === 'procedural' && spec.id === 'shark') {
+            sharkAnimator = createSharkAnimator(modelEntity);
+            for (const pa of spec.proceduralActions) {
+                actionDurations.set(pa.id, pa.duration);
+                actions.push({ id: pa.id, label: pa.label, desc: pa.desc, duration: pa.duration });
             }
         } else if (spec.animMode === 'procedural') {
             const chains = [];
@@ -932,6 +990,7 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
             rig,
             armChains,
             eyeBlinker,
+            sharkAnimator,
             actions,
             actionDurations,
             rawDims: [rawW, rawH, rawD],
@@ -1117,8 +1176,13 @@ export function createCharacterViewer({ mainApp = null, onVisibilityChange = nul
         const dur = entry.actionDurations.get(activeAction) || 0;
         timeEl.textContent = `${t.toFixed(2)} / ${dur.toFixed(2)}s`;
         if (entry.spec.animMode === 'embedded' && entry.modelEntity?.anim?.baseLayer) {
-            entry.modelEntity.anim.playing = false;
-            entry.modelEntity.anim.baseLayer.activeStateCurrentTime = t;
+            const anim = entry.modelEntity.anim;
+            const layer = anim.baseLayer;
+            anim.playing = false;
+            layer.activeStateCurrentTime = t;
+            if (typeof layer.update === 'function') {
+                layer.update(0, true);
+            }
         } else {
             procClock = t;
             animClock = t;

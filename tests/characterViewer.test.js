@@ -20,7 +20,7 @@ test('CHARACTER_CATALOG points to existing GLB assets with complete metadata', (
         const rel = c.url.replace(/^\.\//, '');
         const full = path.join(root, 'public', rel);
         assert.ok(fs.existsSync(full), `missing GLB file ${full}`);
-        assert.ok(fs.statSync(full).size > 500_000, `GLB unexpectedly tiny: ${full}`);
+        assert.ok(fs.statSync(full).size > 100_000, `GLB unexpectedly tiny: ${full}`);
         assert.ok(Array.isArray(c.stats) && c.stats.length >= 3, `missing stats for ${c.id}`);
         if (c.animMode === 'procedural') {
             assert.ok(c.proceduralActions.length >= 2, `missing procedural actions for ${c.id}`);

@@ -30,6 +30,12 @@ All models under `public/assets/models/` and PBR texture sets under `public/asse
 - `coast_land_rocks_01` — https://polyhaven.com/a/coast_land_rocks_01
 - `rock_face_03` — https://polyhaven.com/a/rock_face_03
 
+## Additional Open-Licensed Assets (CC BY 4.0)
+
+- **`public/assets/models/shark.glb`** — Source: **BabylonJS/MeshesLibrary** (https://github.com/BabylonJS/MeshesLibrary/blob/master/shark.glb)
+  - License: **Creative Commons Attribution 4.0 International (CC BY 4.0)** (https://creativecommons.org/licenses/by/4.0/)
+  - Modifications: Converted embedded 2048x2048 PNG textures (albedo, normal, occlusion) to JPEG (`yuvj444p`) to reduce web bundle size from 15.3 MB to 4.67 MB, and migrated material declaration from `KHR_materials_pbrSpecularGlossiness` to standard glTF 2.0 `pbrMetallicRoughness`. Geometry, 31-bone skeleton, and baked animations (`swimming`, `circling`, `bite`) are preserved unchanged.
+
 ## Academic References
 
 - Jerry Tessendorf, *Simulating Ocean Water*, SIGGRAPH 2001 / 2004 Course Notes.

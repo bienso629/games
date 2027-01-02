@@ -29,6 +29,7 @@ test('only approved CC0 Poly Haven models and textures exist in public/assets', 
         'octopus.glb', // User-requested sculpted octopus model built via rigging/build_octopus.py
         'rock_09.glb',
         'sand_rocks_small_01.glb',
+        'shark.glb', // BabylonJS/MeshesLibrary Great White Shark (CC BY 4.0, documented in THIRD_PARTY_NOTICES.md)
         'yenai.glb' // User-supplied main character asset
     ].sort();
     const actualModels = fs.readdirSync(path.join(root, 'public/assets/models')).sort();
